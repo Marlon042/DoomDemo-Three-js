@@ -8,11 +8,14 @@ export function buildWeapons() {
 
   const pistol = buildPistol(metal, dark, tipMat);
   const ak = buildAK(metal, dark, wood, tipMat);
+  const launcher = buildLauncher(metal, dark, tipMat);
   ak.visible = false;
+  launcher.visible = false;
 
   return [
     { name: 'PISTOLA', group: pistol, damage: 34, fireRate: 0.2, auto: false, recoil: 1 },
     { name: 'AK-7', group: ak, damage: 18, fireRate: 0.08, auto: true, recoil: 0.5 },
+    { name: 'LANZAMISILES', group: launcher, damage: 70, fireRate: 0.9, auto: false, recoil: 1.4, rocket: true },
   ];
 }
 
@@ -60,5 +63,33 @@ function buildAK(metal, dark, wood, tipMat) {
   const tip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.04), tipMat);
   tip.position.set(0, 0.04, -0.72);
   g.add(barrel, gas, handguard, receiver, stock, mag, sightF, sightR, tip);
+  return g;
+}
+
+function buildLauncher(metal, dark, tipMat) {
+  const g = new THREE.Group();
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.85, 12), metal);
+  tube.rotation.x = Math.PI / 2;
+  tube.position.set(0, 0.05, -0.3);
+  const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.14, 12), dark);
+  muzzle.rotation.x = Math.PI / 2;
+  muzzle.position.set(0, 0.05, -0.72);
+  const sight = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 0.18), dark);
+  sight.position.set(0, 0.2, -0.3);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.3), metal);
+  body.position.set(0, 0.02, 0.08);
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.22, 0.14), dark);
+  grip.position.set(0, -0.17, 0.12);
+  grip.rotation.z = 0.1;
+  const stock = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.16, 0.3), metal);
+  stock.position.set(0, -0.05, 0.3);
+  stock.rotation.x = 0.05;
+  const rocket = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.28, 8), dark);
+  rocket.rotation.x = Math.PI / 2;
+  rocket.position.set(0, 0.05, -0.42);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.18, 8), tipMat);
+  nose.rotation.x = Math.PI / 2;
+  nose.position.set(0, 0.05, -0.64);
+  g.add(tube, muzzle, sight, body, grip, stock, rocket, nose);
   return g;
 }

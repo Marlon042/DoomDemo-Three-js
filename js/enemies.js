@@ -214,7 +214,7 @@ export class FlyingDemon extends Enemy {
     this.health = 80;
     this.speed = 2.2;
     this.attackCd = 0.8 + Math.random();
-    this.flyY = 2.9;
+    this.flyY = 4.2;
     this.dodgeT = 0;
     this.dodgeX = 0;
     this.dodgeZ = 0;
@@ -258,7 +258,7 @@ export class FlyingDemon extends Enemy {
     body.castShadow = true;
     head.castShadow = true;
     this.group.add(body, head, eyeL, eyeR, tail, hornL, hornR, wingL, wingR);
-    this.place(x, z, 2.9);
+    this.place(x, z, 4.2);
   }
 
   onUpdate(dt, game) {
@@ -275,8 +275,13 @@ export class FlyingDemon extends Enemy {
       vx = nx * this.speed + (-nz * sway) * 0.8;
       vz = nz * this.speed + (nx * sway) * 0.8;
     }
-    this.x = Math.max(game.bounds.minX + 0.6, Math.min(game.bounds.maxX - 0.6, this.x + vx * dt));
-    this.z = Math.max(game.bounds.minZ + 0.6, Math.min(game.bounds.maxZ - 0.6, this.z + vz * dt));
+
+    const tx = this.x + vx * dt;
+    const tz = this.z + vz * dt;
+    if (!game.collides(tx, this.z, 0.6)) this.x = tx;
+    if (!game.collides(this.x, tz, 0.6)) this.z = tz;
+    this.x = Math.max(game.bounds.minX + 0.6, Math.min(game.bounds.maxX - 0.6, this.x));
+    this.z = Math.max(game.bounds.minZ + 0.6, Math.min(game.bounds.maxZ - 0.6, this.z));
 
     const flap = Math.sin(game.clock.elapsedTime * 8) * 0.7;
     this.wingL.rotation.z = flap;

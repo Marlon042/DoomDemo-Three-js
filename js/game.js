@@ -29,6 +29,15 @@ export class Game {
     this.fireballs = [];
     this.fireballGeo = new THREE.SphereGeometry(0.18, 8, 8);
     this.fireballMat = new THREE.MeshBasicMaterial({ color: 0xff6600, transparent: true, opacity: 0.95 });
+    this.rockets = [];
+    this.rocketGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.4, 8);
+    this.rocketMat = new THREE.MeshBasicMaterial({ color: 0xcc8844 });
+    this.particles = [];
+    this.explosionLights = [];
+    this.particleGeo = new THREE.SphereGeometry(0.12, 6, 6);
+    this.particleMat = new THREE.MeshBasicMaterial({ color: 0xff8833, transparent: true, opacity: 1 });
+    this.explosionGeo = new THREE.SphereGeometry(1, 12, 12);
+    this.explosionMat = new THREE.MeshBasicMaterial({ color: 0xff8833, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false });
     this.yaw = Math.PI;
     this.pitch = 0;
     this.health = 100;
@@ -43,6 +52,7 @@ export class Game {
     this.wallMeshes = level.wallMeshes;
     this.enemySpawns = level.enemySpawns;
     this.pickups = level.pickups;
+    this.torches = level.torches;
     this.playerStart = level.playerStart;
     this.bounds = level.bounds;
 
@@ -54,18 +64,8 @@ export class Game {
 
   /* ----------------------------- Escena ----------------------------- */
   initLights() {
-    const hemi = new THREE.HemisphereLight(0x443322, 0x111111, 0.7);
+    const hemi = new THREE.HemisphereLight(0x2a2018, 0x0a0805, 0.45);
     this.scene.add(hemi);
-
-    const dir = new THREE.DirectionalLight(0xffccaa, 1.1);
-    dir.position.set(10, 20, 6);
-    dir.castShadow = true;
-    dir.shadow.mapSize.set(1024, 1024);
-    dir.shadow.camera.left = -30;
-    dir.shadow.camera.right = 30;
-    dir.shadow.camera.top = 30;
-    dir.shadow.camera.bottom = -30;
-    this.scene.add(dir);
   }
 
   /* ------------------------------ Armas ------------------------------ */
@@ -122,6 +122,12 @@ export class Game {
     this.enemies = [];
     this.fireballs.forEach(fb => this.scene.remove(fb.mesh));
     this.fireballs = [];
+    this.rockets.forEach(r => this.scene.remove(r.mesh));
+    this.rockets = [];
+    this.particles.forEach(p => this.scene.remove(p));
+    this.particles = [];
+    this.explosionLights.forEach(l => this.scene.remove(l.mesh));
+    this.explosionLights = [];
     this.health = 100;
     this.kills = 0;
     this.shootCd = 0;
@@ -250,14 +256,19 @@ export class Game {
       this.updatePlayer(dt);
       this.updateEnemies(dt);
       this.updateFireballs(dt);
+      this.updateRockets(dt);
       this.updatePickups(dt);
       this.updateGun(dt);
       this.animateGun();
     }
+    this.updateParticles(dt);
 
     const camX = this.player.x;
     const camZ = this.player.z;
     let sy = 1.55, sz = 0;
+
+    this.updateTorches();
+
     if (this.shake > 0) {
       this.shake = Math.max(0, this.shake - dt);
       const s = this.shake * 0.05;
@@ -271,6 +282,15 @@ export class Game {
   }
 
   /* ------------------------------ Jugador ------------------------------ */
+  updateTorches() {
+    const t = this.clock.elapsedTime;
+    for (const tor of this.torches) {
+      const f = Math.sin(t * 9 + tor.phase) * 0.22 + Math.sin(t * 23 + tor.phase * 2.3) * 0.12;
+      tor.light.intensity = tor.base * (1 + f);
+      tor.flame.scale.setScalar(1 + f * 0.8);
+    }
+  }
+
   updatePlayer(dt) {
     let dx = 0, dz = 0;
     if (this.keys['KeyW'] || this.keys['ArrowUp']) dz -= 1;
@@ -388,6 +408,11 @@ export class Game {
       this.muzzleLight.intensity = 0;
     }, 60);
 
+    if (w.rocket) {
+      this.spawnRocket();
+      return;
+    }
+
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
 
@@ -421,6 +446,124 @@ export class Game {
 
   hitEnemy(enemy, damage) {
     enemy.takeDamage(damage, this);
+  }
+
+  /* --------------------------- Lanzamisiles --------------------------- */
+  spawnRocket() {
+    const dir = new THREE.Vector3();
+    this.camera.getWorldDirection(dir);
+    const mesh = new THREE.Mesh(this.rocketGeo, this.rocketMat);
+    mesh.position.copy(this.camera.position).addScaledVector(dir, 0.6);
+    this.scene.add(mesh);
+    this.rockets.push({ mesh, dir: dir.clone(), speed: 26, life: 3.5 });
+    this.sfx.rocket();
+  }
+
+  updateRockets(dt) {
+    for (let i = this.rockets.length - 1; i >= 0; i--) {
+      const r = this.rockets[i];
+      r.life -= dt;
+      r.mesh.position.addScaledVector(r.dir, r.speed * dt);
+      r.mesh.rotation.set(0, 0, 0);
+      r.mesh.lookAt(r.mesh.position.clone().add(r.dir));
+
+      let boom = r.life <= 0;
+      if (!boom && this.collides(r.mesh.position.x, r.mesh.position.z, 0.15)) {
+        boom = true;
+      } else if (!boom) {
+        for (const e of this.enemies) {
+          if (e.dying) continue;
+          const dx = e.group.position.x - r.mesh.position.x;
+          const dy = e.group.position.y - r.mesh.position.y;
+          const dz = e.group.position.z - r.mesh.position.z;
+          if (dx * dx + dy * dy + dz * dz < 1.2) { boom = true; break; }
+        }
+      }
+
+      if (boom) {
+        this.scene.remove(r.mesh);
+        this.rockets.splice(i, 1);
+        this.explode(r.mesh.position);
+      }
+    }
+  }
+
+  explode(pos) {
+    const p = pos.clone();
+    this.sfx.explosion();
+    this.shake = Math.min(1, this.shake + 0.7);
+
+    const flash = new THREE.Mesh(this.explosionGeo, this.explosionMat.clone());
+    flash.position.copy(p);
+    flash.scale.setScalar(0.5);
+    this.scene.add(flash);
+    this.particles.push(flash);
+
+    const light = new THREE.PointLight(0xff8833, 8, 18, 2);
+    light.position.copy(p);
+    this.scene.add(light);
+    this.explosionLights.push({ mesh: light, t: 0 });
+
+    for (let i = 0; i < 26; i++) {
+      const m = new THREE.Mesh(this.particleGeo, this.particleMat.clone());
+      m.position.copy(p);
+      const a = Math.random() * Math.PI * 2;
+      const b = Math.random() * Math.PI - Math.PI / 2;
+      const sp = 3 + Math.random() * 7;
+      m.userData = {
+        vel: new THREE.Vector3(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)).multiplyScalar(sp),
+        life: 0.5 + Math.random() * 0.5,
+      };
+      this.scene.add(m);
+      this.particles.push(m);
+    }
+
+    // Daño en área
+    const RADIUS = 4.5;
+    for (const e of this.enemies) {
+      if (e.dying) continue;
+      const d = Math.hypot(e.group.position.x - p.x, e.group.position.z - p.z);
+      if (d < RADIUS) {
+        const dmg = Math.max(15, Math.round(this.weapons[2].damage * (1 - d / RADIUS)));
+        e.takeDamage(dmg, this);
+      }
+    }
+  }
+
+  updateParticles(dt) {
+    // Destellos de explosión: crecen y se desvanecen
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const m = this.particles[i];
+      if (m.userData && m.userData.vel) {
+        m.userData.life -= dt;
+        m.position.addScaledVector(m.userData.vel, dt);
+        m.userData.vel.y -= 12 * dt;
+        const k = Math.max(0, m.userData.life / 0.6);
+        m.material.opacity = Math.max(0, Math.min(1, k));
+        m.scale.setScalar(Math.max(0.05, k));
+        if (m.userData.life <= 0) {
+          this.scene.remove(m);
+          this.particles.splice(i, 1);
+        }
+      } else {
+        m.scale.multiplyScalar(1 + 8 * dt);
+        m.material.opacity = Math.max(0, m.material.opacity - 2.5 * dt);
+        if (m.material.opacity <= 0.01) {
+          this.scene.remove(m);
+          this.particles.splice(i, 1);
+        }
+      }
+    }
+    // Luces de explosión: se desvanecen
+    for (let i = this.explosionLights.length - 1; i >= 0; i--) {
+      const el = this.explosionLights[i];
+      el.t += dt;
+      el.mesh.intensity = Math.max(0, 8 * (1 - el.t / 0.4));
+      if (el.t >= 0.4) {
+        this.scene.remove(el.mesh);
+        this.explosionLights.splice(i, 1);
+      }
+    }
   }
 
   /* ----------------------------- Arma en mano ----------------------------- */

@@ -182,6 +182,45 @@ export class Sfx {
     src.start(t); src.stop(t + 0.15);
   }
 
+  rocket() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(90, t);
+    o.frequency.exponentialRampToValueAtTime(400, t + 0.5);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.25, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+    o.connect(g).connect(this.ctx.destination);
+    o.start(t); o.stop(t + 0.6);
+  }
+
+  explosion() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const len = this.ctx.createBuffer(1, this.ctx.sampleRate * 0.5, this.ctx.sampleRate);
+    const data = len.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 1.5);
+    const src = this.ctx.createBufferSource();
+    src.buffer = len;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.9, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+    src.connect(g).connect(this.ctx.destination);
+    src.start(t); src.stop(t + 0.52);
+
+    const o = this.ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(150, t);
+    o.frequency.exponentialRampToValueAtTime(30, t + 0.5);
+    const og = this.ctx.createGain();
+    og.gain.setValueAtTime(0.8, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+    o.connect(og).connect(this.ctx.destination);
+    o.start(t); o.stop(t + 0.52);
+  }
+
   fanfare(win) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
