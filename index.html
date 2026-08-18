@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DOOM DEMO</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div id="crosshair"></div>
+    <div id="topbar">
+      <div class="stat">VIDA <span id="health">100</span></div>
+      <div class="stat">ARMA <span id="weapon">PISTOLA</span></div>
+      <div class="stat">DEMONIOS <span id="enemies">0</span></div>
+      <div class="stat">MUERTOS <span id="kills">0</span></div>
+    </div>
+    <div id="damage"></div>
+    <div id="hint">Clic para disparar · WASD para moverte · Rueda para cambiar de arma · Esc para pausar</div>
+  </div>
+
+  <!-- Menú principal -->
+  <div id="menu" class="overlay">
+    <div class="panel menu-panel">
+      <h1 class="doom-title">DOOM</h1>
+      <h2 class="doom-sub">DEMO 3D</h2>
+      <p class="menu-text">Entra al infierno. Elimina a todos los demonios del nivel.</p>
+      <button id="btnPlay" class="btn primary">JUGAR</button>
+      <button id="btnExit" class="btn">SALIR</button>
+    </div>
+  </div>
+
+  <!-- Pausa -->
+  <div id="pause" class="overlay hidden">
+    <div class="panel">
+      <h2 class="panel-title">PAUSA</h2>
+      <button id="btnResume" class="btn primary">CONTINUAR</button>
+      <button id="btnMenu" class="btn">MENÚ PRINCIPAL</button>
+    </div>
+  </div>
+
+  <!-- Fin de partida -->
+  <div id="end" class="overlay hidden">
+    <div class="panel">
+      <h2 id="endTitle" class="panel-title">HAS GANADO</h2>
+      <p id="endStats" class="menu-text"></p>
+      <button id="btnAgain" class="btn primary">JUGAR DE NUEVO</button>
+      <button id="btnMenu2" class="btn">MENÚ PRINCIPAL</button>
+    </div>
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+    }
+  }
+  </script>
+  <script type="module" src="game.js"></script>
+</body>
+</html>
