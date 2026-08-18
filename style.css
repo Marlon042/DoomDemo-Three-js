@@ -177,6 +177,41 @@ html, body {
   opacity: 1;
 }
 
+/* ---------- Barra de vida del boss ---------- */
+#bossbar {
+  position: absolute;
+  top: 74px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 46%;
+  min-width: 340px;
+  text-align: center;
+}
+
+.boss-label {
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 6px;
+  color: #ff4a2a;
+  text-shadow: 0 0 12px rgba(255, 30, 30, 0.8);
+  margin-bottom: 6px;
+}
+
+#bossbar-track {
+  height: 22px;
+  border: 2px solid #7a0f0f;
+  background: rgba(12, 8, 8, 0.85);
+  box-shadow: 0 0 18px rgba(200, 20, 20, 0.4), inset 0 0 12px rgba(0, 0, 0, 0.8);
+}
+
+#bossfill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #7a0f0f, #ff4a2a);
+  box-shadow: 0 0 12px rgba(255, 60, 30, 0.7);
+  transition: width 0.2s ease;
+}
+
 #hint {
   position: absolute;
   bottom: 16px;

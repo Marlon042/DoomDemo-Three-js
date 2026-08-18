@@ -34,7 +34,7 @@ export class Enemy {
       this.dieT += dt;
       const k = 1 - Math.min(1, this.dieT / 0.5);
       this.group.scale.setScalar(Math.max(0.001, k));
-      if (this.type === 'fly') this.group.position.y = Math.max(0.05, this.group.position.y - dt * 6);
+      if (this.type === 'fly' || this.type === 'boss') this.group.position.y = Math.max(0.05, this.group.position.y - dt * 6);
       return this.dieT >= 0.5;
     }
     this.updateHitFlash(dt);
@@ -69,7 +69,13 @@ export class Enemy {
       game.kills++;
       game.sfx.die();
       game.updateHUD();
-      if (game.kills >= game.totalEnemies) game.gameOver(true);
+      if (this.type === 'boss') {
+        game.boss = null;
+        game.updateBossBar();
+        game.gameOver(true);
+      } else if (game.kills >= game.totalEnemies) {
+        game.spawnBoss();
+      }
     }
   }
 }
@@ -318,9 +324,180 @@ export class FlyingDemon extends Enemy {
   }
 }
 
+/* ------------------------------- Boss ------------------------------- */
+export class Boss extends Enemy {
+  constructor(x, z) {
+    super('boss');
+    this.health = 600;
+    this.maxHealth = 600;
+    this.speed = 1.3;
+    this.flySpeed = 2.6;
+    this.attackCd = 1;
+    this.flyCd = 6 + Math.random() * 4;
+    this.flying = false;
+    this.flyTime = 0;
+    this.flyY = 4.5;
+    this.dodgeT = 0;
+    this.dodgeX = 0;
+    this.dodgeZ = 0;
+
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0x5a1414, roughness: 0.85 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x2a0a0a, roughness: 0.8 });
+    const bellyMat = new THREE.MeshStandardMaterial({ color: 0x3d2320, roughness: 0.85 });
+    const hornMat = new THREE.MeshStandardMaterial({ color: 0xd8d0c0, roughness: 0.4 });
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffcc33, emissive: 0xff8800, emissiveIntensity: 1.8 });
+    const wingMat = new THREE.MeshStandardMaterial({ color: 0x3a1620, roughness: 0.9 });
+
+    // Cuerpo grande de ogro
+    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.7, 0.7), skinMat);
+    legL.position.set(-0.6, 0.35, 0);
+    const legR = legL.clone();
+    legR.position.x = 0.6;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.4, 1.15), skinMat);
+    body.position.y = 1.2;
+    const belly = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.8, 0.5), bellyMat);
+    belly.position.set(0, 1.1, 0.55);
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.6, 0.3), darkMat);
+    chest.position.set(0, 1.7, 0.5);
+    const shoulderL = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.7), skinMat);
+    shoulderL.position.set(-1.15, 1.9, 0);
+    const shoulderR = shoulderL.clone();
+    shoulderR.position.x = 1.15;
+    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.2, 0.55), skinMat);
+    armL.position.set(-1.3, 1.0, 0);
+    const armR = armL.clone();
+    armR.position.x = 1.3;
+    const fistL = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), skinMat);
+    fistL.position.set(-1.35, 0.35, 0);
+    const fistR = fistL.clone();
+    fistR.position.x = 1.35;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.9, 0.95), skinMat);
+    head.position.y = 2.45;
+    const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.35, 0.7), bellyMat);
+    jaw.position.set(0, 2.0, 0.2);
+    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.11, 0.06), eyeMat);
+    eyeL.position.set(-0.24, 2.55, 0.48);
+    const eyeR = eyeL.clone();
+    eyeR.position.x = 0.24;
+    const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.55, 6), hornMat);
+    hornL.position.set(-0.3, 3.1, 0);
+    hornL.rotation.z = 0.4;
+    const hornR = hornL.clone();
+    hornR.position.x = 0.3;
+    hornR.rotation.z = -0.4;
+
+    // Alas
+    const wingL = new THREE.Group();
+    wingL.position.set(-0.95, 2.1, 0);
+    const wingMeshL = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 0.9), wingMat);
+    wingMeshL.position.x = -0.95;
+    wingL.add(wingMeshL);
+    const wingR = new THREE.Group();
+    wingR.position.set(0.95, 2.1, 0);
+    const wingMeshR = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 0.9), wingMat);
+    wingMeshR.position.x = 0.95;
+    wingR.add(wingMeshR);
+
+    this.wingL = wingL;
+    this.wingR = wingR;
+
+    body.castShadow = true;
+    head.castShadow = true;
+    this.group.add(legL, legR, body, belly, chest, shoulderL, shoulderR, armL, armR, fistL, fistR, head, jaw, eyeL, eyeR, hornL, hornR, wingL, wingR);
+    this.place(x, z);
+  }
+
+  onUpdate(dt, game) {
+    this.attackCd = Math.max(0, this.attackCd - dt);
+    const { dx, dz, dist, nx, nz } = this.dirTo(game);
+    const t = game.clock.elapsedTime;
+
+    if (this.flying) {
+      // Vuelo: persigue desde el aire, esquiva disparos y ataca en picada
+      this.flyTime += dt;
+      let vx, vz;
+      if (this.dodgeT > 0) {
+        this.dodgeT -= dt;
+        vx = this.dodgeX * this.flySpeed * 2.6;
+        vz = this.dodgeZ * this.flySpeed * 2.6;
+      } else {
+        const sway = Math.sin(t * 2.2 + this.x);
+        vx = nx * this.flySpeed + (-nz * sway) * 0.8;
+        vz = nz * this.flySpeed + (nx * sway) * 0.8;
+      }
+      const tx = this.x + vx * dt;
+      const tz = this.z + vz * dt;
+      if (!game.collides(tx, this.z, 0.8)) this.x = tx;
+      if (!game.collides(this.x, tz, 0.8)) this.z = tz;
+      this.x = Math.max(game.bounds.minX + 0.8, Math.min(game.bounds.maxX - 0.8, this.x));
+      this.z = Math.max(game.bounds.minZ + 0.8, Math.min(game.bounds.maxZ - 0.8, this.z));
+
+      const hover = this.flyY + Math.sin(t * 2 + this.x) * 0.4;
+      this.group.position.set(this.x, hover, this.z);
+      this.group.rotation.y = Math.atan2(dx, dz);
+      this.wingL.rotation.z = Math.sin(t * 7) * 0.8;
+      this.wingR.rotation.z = -Math.sin(t * 7) * 0.8;
+
+      if (dist < 2.6 && this.attackCd <= 0 && game.state === 'playing') {
+        this.attackCd = 1.2;
+        game.damagePlayer(20);
+        this.x -= nx * 0.8;
+        this.z -= nz * 0.8;
+      }
+      if (this.flyTime >= 4 + Math.random() * 2) {
+        this.flying = false;
+        this.flyCd = 5 + Math.random() * 3;
+      }
+    } else {
+      // En tierra: camina hacia el jugador y golpea
+      this.flyCd -= dt;
+      if (dist > 1.8) {
+        const tx = this.x + nx * this.speed * dt;
+        const tz = this.z + nz * this.speed * dt;
+        if (!game.collides(tx, this.z, 0.8)) this.x = tx;
+        if (!game.collides(this.x, tz, 0.8)) this.z = tz;
+        this.group.position.set(this.x, 0, this.z);
+      }
+      this.group.rotation.y = Math.atan2(dx, dz);
+      this.group.position.y = Math.sin(t * 4 + this.x) * 0.05;
+      this.wingL.rotation.z = 0.3 + Math.sin(t * 4) * 0.1;
+      this.wingR.rotation.z = -0.3 - Math.sin(t * 4) * 0.1;
+
+      if (dist < 2.2 && this.attackCd <= 0 && game.state === 'playing') {
+        this.attackCd = 1.3;
+        game.damagePlayer(25);
+      }
+      if (this.flyCd <= 0 && dist > 5) {
+        this.flying = true;
+        this.flyTime = 0;
+        game.sfx.bossFly();
+      }
+    }
+  }
+
+  tryDodge(rayOrigin, rayDir, game) {
+    if (this.dying || this.dodgeT > 0) return;
+    const p = this.group.position;
+    const px = p.x - rayOrigin.x, py = p.y - rayOrigin.y, pz = p.z - rayOrigin.z;
+    const t = px * rayDir.x + py * rayDir.y + pz * rayDir.z;
+    if (t < 0 || t > 40) return;
+    const qx = rayOrigin.x + rayDir.x * t;
+    const qy = rayOrigin.y + rayDir.y * t;
+    const qz = rayOrigin.z + rayDir.z * t;
+    if (Math.hypot(p.x - qx, p.y - qy, p.z - qz) < 2.4) {
+      const ang = Math.random() * Math.PI * 2;
+      this.dodgeX = Math.cos(ang);
+      this.dodgeZ = Math.sin(ang);
+      this.dodgeT = 0.45;
+      game.sfx.dodge();
+    }
+  }
+}
+
 /* ------------------------------- Fábrica ------------------------------- */
 export function createEnemy(x, z, type) {
   if (type === 'fire') return new FireDemon(x, z);
   if (type === 'fly') return new FlyingDemon(x, z);
+  if (type === 'boss') return new Boss(x, z);
   return new Imp(x, z);
 }

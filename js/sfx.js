@@ -221,6 +221,52 @@ export class Sfx {
     o.start(t); o.stop(t + 0.52);
   }
 
+  bossRoar() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const master = this.ctx.createGain();
+    master.gain.setValueAtTime(0.001, t);
+    master.gain.exponentialRampToValueAtTime(0.8, t + 0.08);
+    master.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
+    master.connect(this.ctx.destination);
+
+    [40, 43, 47, 52].forEach(f => {
+      const o = this.ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f, t);
+      o.frequency.exponentialRampToValueAtTime(f * 0.8, t + 1.1);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.25, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 1.1);
+      o.connect(g).connect(master);
+      o.start(t); o.stop(t + 1.15);
+    });
+
+    const sh = this.ctx.createOscillator();
+    sh.type = 'square';
+    sh.frequency.setValueAtTime(300, t);
+    sh.frequency.exponentialRampToValueAtTime(90, t + 1.1);
+    const sg = this.ctx.createGain();
+    sg.gain.setValueAtTime(0.15, t);
+    sg.gain.exponentialRampToValueAtTime(0.001, t + 1.1);
+    sh.connect(sg).connect(master);
+    sh.start(t); sh.stop(t + 1.15);
+  }
+
+  bossFly() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(70, t);
+    o.frequency.exponentialRampToValueAtTime(180, t + 0.6);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.25, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.65);
+    o.connect(g).connect(this.ctx.destination);
+    o.start(t); o.stop(t + 0.7);
+  }
+
   fanfare(win) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;

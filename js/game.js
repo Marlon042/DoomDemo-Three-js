@@ -45,6 +45,7 @@ export class Game {
     this.totalEnemies = 0;
     this.shootCd = 0;
     this.shake = 0;
+    this.boss = null;
     this.player = { x: 0, z: 0, r: 0.45 };
 
     const level = buildLevel(this.scene);
@@ -132,9 +133,11 @@ export class Game {
     this.kills = 0;
     this.shootCd = 0;
     this.shake = 0;
+    this.boss = null;
     this.firing = false;
     this.currentWeapon = 0;
     this.weapons.forEach((w, idx) => { w.group.visible = idx === 0; });
+    document.getElementById('bossbar').classList.add('hidden');
     this.yaw = Math.PI;
     this.pitch = 0;
     this.player.x = this.playerStart.x;
@@ -260,6 +263,7 @@ export class Game {
       this.updatePickups(dt);
       this.updateGun(dt);
       this.animateGun();
+      this.updateBossBar();
     }
     this.updateParticles(dt);
 
@@ -332,6 +336,28 @@ export class Game {
   }
 
   /* ----------------------------- Enemigos ----------------------------- */
+  spawnBoss() {
+    if (this.boss) return;
+    const e = createEnemy(0, 0, 'boss');
+    this.scene.add(e.group);
+    this.enemies.push(e);
+    this.boss = e;
+    this.sfx.bossRoar();
+    this.updateHUD();
+    this.updateBossBar();
+  }
+
+  updateBossBar() {
+    const bar = document.getElementById('bossbar');
+    if (!this.boss) {
+      bar.classList.add('hidden');
+      return;
+    }
+    bar.classList.remove('hidden');
+    const pct = Math.max(0, Math.round(this.boss.health / this.boss.maxHealth * 100));
+    document.getElementById('bossfill').style.width = pct + '%';
+  }
+
   updateEnemies(dt) {
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       if (this.enemies[i].update(dt, this)) {
@@ -416,9 +442,9 @@ export class Game {
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
 
-    // Los voladores esquivan si el disparo pasa cerca
+    // Los voladores y el boss esquivan si el disparo pasa cerca
     for (const e of this.enemies) {
-      if (e.type === 'fly') e.tryDodge(raycaster.ray.origin, raycaster.ray.direction, this);
+      if (e.type === 'fly' || e.type === 'boss') e.tryDodge(raycaster.ray.origin, raycaster.ray.direction, this);
     }
 
     const enemyMeshes = this.enemies.filter(e => !e.dying).map(e => e.group);
@@ -608,9 +634,11 @@ export class Game {
     this.firing = false;
     document.exitPointerLock();
     this.sfx.fanfare(win);
+    document.getElementById('bossbar').classList.add('hidden');
     document.getElementById('endTitle').textContent = win ? 'HAS GANADO' : 'HAS MUERTO';
-    document.getElementById('endStats').textContent =
-      `${this.kills} de ${this.totalEnemies} demonios eliminados · Vida restante: ${Math.max(0, Math.round(this.health))}`;
+    document.getElementById('endStats').textContent = win
+      ? `${this.kills} demonios eliminados, incluido el OGro demonio · Vida restante: ${Math.max(0, Math.round(this.health))}`
+      : `${this.kills} de ${this.totalEnemies} demonios eliminados · Vida restante: ${Math.max(0, Math.round(this.health))}`;
     document.getElementById('end').classList.remove('hidden');
   }
 }
