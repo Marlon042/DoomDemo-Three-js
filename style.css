@@ -210,6 +210,70 @@ html, body {
   border-color: #ff3020;
 }
 
+/* ---------- Selector de nivel ---------- */
+.level-select {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin: 18px 0 20px;
+  padding: 12px 10px;
+  border: 1px solid rgba(255, 40, 20, 0.35);
+  background: rgba(20, 4, 2, 0.55);
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.6);
+}
+
+.btn-nav {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  font-family: inherit;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  border: 1px solid #8a2020;
+  background: transparent;
+  color: #ff5544;
+  transition: background 0.12s, color 0.12s, border-color 0.12s, box-shadow 0.12s;
+}
+
+.btn-nav:hover {
+  background: #ff3020;
+  color: #000;
+  border-color: #ff3020;
+  box-shadow: 0 0 16px rgba(255, 40, 20, 0.6);
+}
+
+.level-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: center;
+  min-width: 0;
+}
+
+.level-name {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: #ff4433;
+  text-shadow: 0 0 8px rgba(255, 40, 20, 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.level-desc {
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: #9a3a2a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* ---------- HUD ---------- */
 #hud {
   position: fixed;

@@ -4,6 +4,51 @@ Todas las fechas están en formato local (GMT-6).
 
 ---
 
+## [2026-08-18 06:30] — Dragón (jefe nivel 2) desatascado
+
+### Corregido
+- El dragón ya no se queda pegado al aparecer: antes quedaba trabado en el centro girando en sí mismo. La causa era el obstáculo `B` (bloque medio) justo al sur del punto de aparición, que bloqueaba el strafe lateral del dragón.
+- Se despejó la zona central del mapa de RUINAS AL AMANECER: se retiró el bloque al sur del centro y se reubicó el botiquín que quedaba en el punto exacto de aparición del boss.
+- Nuevo método `slideMove` en la clase base `Enemy`: si un enemigo queda atascado en ambos ejes, intenta deslizarse en perpendicular y, si no puede, retrocede. Aplicado al dragón, al ogro demonio (jefe nivel 1) y al demonio volador, para que ningún enemigo grande quede clavado contra ruinas o esquinas.
+- Verificado con simulación: el dragón hace strafe, persigue al jugador y escapa de un bloqueo recreado.
+
+### Archivos modificados
+- `js/level.js` (mapa nivel 2: filas 9, 10 y 12)
+- `js/enemies.js` (`slideMove` + dragón, boss y demonio volador)
+
+---
+
+## [2026-08-18 06:00] — Nivel 2 con más espacio: menos obstáculos
+
+### Modificado
+- **Nivel 2 más abierto**: se redujeron los obstáculos de 36 a 16 (6 `b`, 2 `B`, 4 `C`, 2 `S`, 2 `R`) dejando calles amplias y zonas despejadas.
+- Objetivo: evitar que los enemigos queden atascados entre obstáculos. Verificado con simulación: los 26 enemigos se mueven sin quedarse pegados.
+
+### Archivos modificados
+- `js/level.js`
+
+---
+
+## [2026-08-18 05:35] — Selector de nivel en el menú principal
+
+### Añadido
+- **Selector de nivel** en el menú principal: botones `‹` / `›` para navegar entre los niveles con:
+  - Nombre del nivel (p. ej. `NIVEL 2 · RUINAS AL AMANECER`).
+  - Jefe del nivel y total de enemigos (p. ej. `JEFE: DRAGÓN DEMONÍACO · ENEMIGOS: 30`).
+- `JUGAR` arranca la partida en el nivel seleccionado (puedes empezar directamente en el nivel 2).
+- La selección persiste al volver al menú.
+
+### Modificado
+- `js/game.js`: `selectedLevel`, `updateLevelSelect()`/`prevLevel()`/`nextLevel()`, `startGame()` usa el nivel elegido y `resetGame(idx)`.
+- `js/level.js`: helper `countEnemies()` para el resumen del nivel.
+- `index.html`: selector en el panel del menú.
+- `style.css`: estilos del selector (`‹`/`›` y panel de información).
+
+### Archivos modificados
+- `js/game.js`, `js/level.js`, `index.html`, `style.css`
+
+---
+
 ## [2026-08-18 05:10] — Nivel 2 rediseñado: ruinas con obstáculos de altura variable
 
 ### Añadido

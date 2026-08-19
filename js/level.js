@@ -57,24 +57,24 @@ export const LEVELS = [
     name: 'RUINAS AL AMANECER',
     bossType: 'dragon',
     bossName: 'DRAGÓN DEMONÍACO',
-    map: [
+map: [
       "########################",
-      "#.P.................A..#",
-      "#...b..C......S......b.#",
-      "#..R......B.....b...E..#",
-      "#....W....S......R.....#",
-      "#..V....C.....B....b...#",
-      "#...b......A....W...V..#",
-      "#.F....S..b..C....E....#",
-      "#...W....B.......S...E.#",
-      "#....E....R..H...b..E..#",
-      "#..V...C....b...B...W..#",
-      "#.A..b....W...S....E...#",
-      "#...E....R....C...R....#",
-      "#.F.S.b.....b.A..V.....#",
-      "#....W..C.....B...S...E#",
-      "#..E....b....W..A...b..#",
-      "#...A.....H......E....A#",
+      "#.P..........A.........#",
+      "#.....C..........S.....#",
+      "#..R........b.......E..#",
+      "#....W........B........#",
+      "#..V............b..V...#",
+      "#.........A....W.......#",
+      "#.F.....S....C.....E...#",
+      "#...W.....b............#",
+      "#....E...R....H..E.....#",
+      "#.....C.............W..#",
+      "#.A.......W............#",
+      "#...E.......C..b..F....#",
+      "#.F....b.....A....V....#",
+      "#.....W......B......E..#",
+      "#..E..............b....#",
+      "#...A........H....E..A.#",
       "########################",
     ],
     theme: {
@@ -265,6 +265,12 @@ function createPickupMesh(x, z) {
 }
 
 /* --------------------------- Obstáculos de ruinas --------------------------- */
+export function countEnemies(def) {
+  const s = def.map.join('');
+  const c = ch => (s.split(ch).length - 1);
+  const imps = c('E'), fire = c('F'), fly = c('V'), archer = c('A'), warlock = c('W');
+  return { total: imps + fire + fly + archer + warlock, imps, fire, fly, archer, warlock };
+}
 function buildObstacle(wx, wz, def, wallMat, darkMat) {
   const meshes = [];
   const cx = wx + (def.w - 1) * TILE / 2;

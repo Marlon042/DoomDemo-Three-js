@@ -34,6 +34,39 @@ export class Enemy {
     return { dx, dz, dist, nx: dx * inv, nz: dz * inv };
   }
 
+  // Mueve hacia (tx, tz) deslizándose por obstáculos; si queda atascado en ambos
+  // ejes, intenta escapar en perpendicular y, si no, retrocediendo. Evita que
+  // enemigos grandes queden pegados contra ruinas o esquinas.
+  slideMove(game, tx, tz, r) {
+    let okX = !game.collides(tx, this.z, r);
+    let okZ = !game.collides(this.x, tz, r);
+    if (okX) this.x = tx;
+    if (okZ) this.z = tz;
+    if (okX || okZ) return true;
+
+    const { nx, nz } = this.dirTo(game);
+    const s = this.slideSign === undefined ? (Math.random() < 0.5 ? -1 : 1) : this.slideSign;
+    const tries = [
+      [-nz * s, nx * s],
+      [nz * s, -nx * s],
+      [-nx, -nz],
+    ];
+    for (const [ux, uz] of tries) {
+      const sx = this.x + ux * 0.6;
+      const sz = this.z + uz * 0.6;
+      if (!game.collides(sx, this.z, r)) {
+        this.x = sx;
+        return true;
+      }
+      if (!game.collides(this.x, sz, r)) {
+        this.z = sz;
+        return true;
+      }
+    }
+    this.slideSign = -s;
+    return false;
+  }
+
   // Devuelve true cuando termina la animación de muerte (listo para eliminar)
   update(dt, game) {
     if (this.dying) {
@@ -353,8 +386,7 @@ export class FlyingDemon extends Enemy {
 
     const tx = this.x + vx * dt;
     const tz = this.z + vz * dt;
-    if (!game.collides(tx, this.z, 0.6)) this.x = tx;
-    if (!game.collides(this.x, tz, 0.6)) this.z = tz;
+    this.slideMove(game, tx, tz, 0.6);
     this.x = Math.max(game.bounds.minX + 0.6, Math.min(game.bounds.maxX - 0.6, this.x));
     this.z = Math.max(game.bounds.minZ + 0.6, Math.min(game.bounds.maxZ - 0.6, this.z));
 
@@ -501,8 +533,7 @@ export class Boss extends Enemy {
       }
       const tx = this.x + vx * dt;
       const tz = this.z + vz * dt;
-      if (!game.collides(tx, this.z, 0.8)) this.x = tx;
-      if (!game.collides(this.x, tz, 0.8)) this.z = tz;
+      this.slideMove(game, tx, tz, 0.8);
       this.x = Math.max(game.bounds.minX + 0.8, Math.min(game.bounds.maxX - 0.8, this.x));
       this.z = Math.max(game.bounds.minZ + 0.8, Math.min(game.bounds.maxZ - 0.8, this.z));
 
@@ -528,8 +559,7 @@ export class Boss extends Enemy {
       if (dist > 1.8) {
         const tx = this.x + nx * this.speed * dt;
         const tz = this.z + nz * this.speed * dt;
-        if (!game.collides(tx, this.z, 0.8)) this.x = tx;
-        if (!game.collides(this.x, tz, 0.8)) this.z = tz;
+        this.slideMove(game, tx, tz, 0.8);
         this.group.position.set(this.x, 0, this.z);
       }
       this.group.rotation.y = Math.atan2(dx, dz);
@@ -858,8 +888,7 @@ export class Dragon extends Enemy {
 
     const tx = this.x + vx * dt;
     const tz = this.z + vz * dt;
-    if (!game.collides(tx, this.z, 1.1)) this.x = tx;
-    if (!game.collides(this.x, tz, 1.1)) this.z = tz;
+    this.slideMove(game, tx, tz, 1.1);
     this.x = Math.max(game.bounds.minX + 1.1, Math.min(game.bounds.maxX - 1.1, this.x));
     this.z = Math.max(game.bounds.minZ + 1.1, Math.min(game.bounds.maxZ - 1.1, this.z));
 

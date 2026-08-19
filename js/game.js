@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Sfx } from './sfx.js';
-import { LEVELS, buildLevel } from './level.js';
+import { LEVELS, buildLevel, countEnemies } from './level.js';
 import { buildWeapons } from './weapons.js';
 import { createEnemy } from './enemies.js';
 
@@ -59,6 +59,7 @@ export class Game {
     this.bossName = 'OGRO DEMONIO';
     this.levelIndex = 0;
     this.levelName = 'ARENA INFERNAL';
+    this.selectedLevel = 0;
     this.player = { x: 0, z: 0, r: 0.45 };
     this.timePlayed = 0;
     this.frameCount = 0;
@@ -96,6 +97,7 @@ export class Game {
     this.loadLevel(0);
     this.initGun();
     this.bindEvents();
+    this.updateLevelSelect();
     this.animate();
   }
 
@@ -232,8 +234,8 @@ export class Game {
   }
 
   /* --------------------------- Estado de juego --------------------------- */
-  resetGame() {
-    this.loadLevel(0);
+  resetGame(idx = 0) {
+    this.loadLevel(idx);
     this.prepareLevel(true);
   }
 
@@ -343,6 +345,8 @@ export class Game {
     document.getElementById('btnMenu2').addEventListener('click', () => this.toMenu());
     document.getElementById('btnContinue').addEventListener('click', () => this.continueToNextLevel());
     document.getElementById('btnClearMenu').addEventListener('click', () => this.toMenu());
+    document.getElementById('btnLevelPrev').addEventListener('click', () => this.prevLevel());
+    document.getElementById('btnLevelNext').addEventListener('click', () => this.nextLevel());
 
     document.addEventListener('keydown', e => {
       if (e.code === 'Backquote') {
@@ -405,9 +409,10 @@ export class Game {
     document.getElementById('levelClear').classList.add('hidden');
     document.getElementById('hud').classList.remove('hidden');
     this.logEl.innerHTML = '';
+    const idx = this.selectedLevel;
     this.log('INICIANDO DOOM.EXE');
-    this.log('NIVEL 1: ' + LEVELS[0].name);
-    this.resetGame();
+    this.log('NIVEL ' + (idx + 1) + ': ' + LEVELS[idx].name);
+    this.resetGame(idx);
     this.state = 'playing';
     this.firing = false;
     this.requestLock();
@@ -433,6 +438,26 @@ export class Game {
   requestLock() {
     try { this.renderer.domElement.requestPointerLock(); }
     catch (err) { /* fallback: se juega sin puntero bloqueado */ }
+  }
+
+  /* --------------------------- Selector de nivel --------------------------- */
+  updateLevelSelect() {
+    const lv = LEVELS[this.selectedLevel];
+    const n = countEnemies(lv);
+    document.getElementById('levelSelectName').textContent = 'NIVEL ' + (this.selectedLevel + 1) + ' · ' + lv.name;
+    document.getElementById('levelSelectDesc').textContent = 'JEFE: ' + lv.bossName + ' · ENEMIGOS: ' + n.total;
+  }
+
+  prevLevel() {
+    this.selectedLevel = (this.selectedLevel - 1 + LEVELS.length) % LEVELS.length;
+    this.sfx.uiBeep();
+    this.updateLevelSelect();
+  }
+
+  nextLevel() {
+    this.selectedLevel = (this.selectedLevel + 1) % LEVELS.length;
+    this.sfx.uiBeep();
+    this.updateLevelSelect();
   }
 
   exitApp() {
