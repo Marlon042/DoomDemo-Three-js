@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Sfx } from './sfx.js';
-import { buildLevel } from './level.js';
+import { LEVELS, buildLevel } from './level.js';
 import { buildWeapons } from './weapons.js';
 import { createEnemy } from './enemies.js';
 
@@ -32,6 +32,12 @@ export class Game {
     this.rockets = [];
     this.rocketGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.4, 8);
     this.rocketMat = new THREE.MeshBasicMaterial({ color: 0xcc8844 });
+    this.arrows = [];
+    this.arrowGeo = new THREE.ConeGeometry(0.06, 0.5, 6);
+    this.arrowMat = new THREE.MeshBasicMaterial({ color: 0xffe8c0 });
+    this.bolts = [];
+    this.boltGeo = new THREE.SphereGeometry(0.16, 8, 8);
+    this.boltMat = new THREE.MeshBasicMaterial({ color: 0xaa66ff, transparent: true, opacity: 0.95 });
     this.particles = [];
     this.explosionLights = [];
     this.particleGeo = new THREE.SphereGeometry(0.12, 6, 6);
@@ -46,18 +52,24 @@ export class Game {
     this.shootCd = 0;
     this.shake = 0;
     this.boss = null;
+    this.bossType = 'boss';
+    this.bossName = 'OGRO DEMONIO';
+    this.levelIndex = 0;
+    this.levelName = 'ARENA INFERNAL';
     this.player = { x: 0, z: 0, r: 0.45 };
 
-    const level = buildLevel(this.scene);
-    this.walls = level.walls;
-    this.wallMeshes = level.wallMeshes;
-    this.enemySpawns = level.enemySpawns;
-    this.pickups = level.pickups;
-    this.torches = level.torches;
-    this.playerStart = level.playerStart;
-    this.bounds = level.bounds;
+    this.walls = [];
+    this.wallMeshes = [];
+    this.enemySpawns = [];
+    this.pickups = [];
+    this.torches = [];
+    this.playerStart = { x: 0, z: 0 };
+    this.bounds = { minX: -50, maxX: 50, minZ: -50, maxZ: 50 };
+    this.floorMesh = null;
+    this.ceilingMesh = null;
 
     this.initLights();
+    this.loadLevel(0);
     this.initGun();
     this.bindEvents();
     this.animate();
@@ -65,8 +77,85 @@ export class Game {
 
   /* ----------------------------- Escena ----------------------------- */
   initLights() {
-    const hemi = new THREE.HemisphereLight(0x2a2018, 0x0a0805, 0.45);
-    this.scene.add(hemi);
+    this.hemi = new THREE.HemisphereLight(0x2a2018, 0x0a0805, 0.45);
+    this.scene.add(this.hemi);
+
+    this.sun = new THREE.DirectionalLight(0xffe0b0, 1.6);
+    this.sun.position.set(18, 30, 10);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.camera.left = -30;
+    this.sun.shadow.camera.right = 30;
+    this.sun.shadow.camera.top = 30;
+    this.sun.shadow.camera.bottom = -30;
+    this.sun.shadow.camera.near = 1;
+    this.sun.shadow.camera.far = 70;
+    this.sun.visible = false;
+    this.scene.add(this.sun);
+  }
+
+  applyTheme(th) {
+    this.scene.background = new THREE.Color(th.sky);
+    this.scene.fog = new THREE.Fog(th.fog, th.fogNear, th.fogFar);
+    this.hemi.color.set(th.hemi[0]);
+    this.hemi.groundColor.set(th.hemi[1]);
+    this.hemi.intensity = th.hemi[2];
+    if (th.sun) {
+      this.sun.visible = true;
+      this.sun.color.set(th.sun.color);
+      this.sun.intensity = th.sun.intensity;
+    } else {
+      this.sun.visible = false;
+    }
+  }
+
+  loadLevel(idx) {
+    this.clearLevel();
+    const def = LEVELS[idx];
+    this.levelIndex = idx;
+    this.levelName = def.name;
+    this.bossType = def.bossType;
+    this.bossName = def.bossName;
+    const level = buildLevel(this.scene, def);
+    this.walls = level.walls;
+    this.wallMeshes = level.wallMeshes;
+    this.floorMesh = level.floor;
+    this.ceilingMesh = level.ceiling;
+    this.enemySpawns = level.enemySpawns;
+    this.pickups = level.pickups;
+    this.torches = level.torches;
+    this.playerStart = level.playerStart;
+    this.bounds = level.bounds;
+    this.applyTheme(def.theme);
+  }
+
+  clearLevel() {
+    for (const e of this.enemies) this.scene.remove(e.group);
+    this.enemies = [];
+    this.boss = null;
+    for (const fb of this.fireballs) this.scene.remove(fb.mesh);
+    this.fireballs = [];
+    for (const r of this.rockets) this.scene.remove(r.mesh);
+    this.rockets = [];
+    for (const a of this.arrows) this.scene.remove(a.mesh);
+    this.arrows = [];
+    for (const b of this.bolts) this.scene.remove(b.mesh);
+    this.bolts = [];
+    for (const p of this.particles) this.scene.remove(p);
+    this.particles = [];
+    for (const l of this.explosionLights) this.scene.remove(l.mesh);
+    this.explosionLights = [];
+    for (const p of this.pickups) this.scene.remove(p.group);
+    this.pickups = [];
+    for (const m of this.wallMeshes) this.scene.remove(m);
+    this.wallMeshes = [];
+    this.walls = [];
+    for (const t of this.torches) { this.scene.remove(t.group); this.scene.remove(t.light); }
+    this.torches = [];
+    if (this.floorMesh) this.scene.remove(this.floorMesh);
+    if (this.ceilingMesh) this.scene.remove(this.ceilingMesh);
+    this.floorMesh = null;
+    this.ceilingMesh = null;
   }
 
   /* ------------------------------ Armas ------------------------------ */
@@ -119,24 +208,20 @@ export class Game {
 
   /* --------------------------- Estado de juego --------------------------- */
   resetGame() {
-    this.enemies.forEach(e => this.scene.remove(e.group));
-    this.enemies = [];
-    this.fireballs.forEach(fb => this.scene.remove(fb.mesh));
-    this.fireballs = [];
-    this.rockets.forEach(r => this.scene.remove(r.mesh));
-    this.rockets = [];
-    this.particles.forEach(p => this.scene.remove(p));
-    this.particles = [];
-    this.explosionLights.forEach(l => this.scene.remove(l.mesh));
-    this.explosionLights = [];
-    this.health = 100;
-    this.kills = 0;
+    this.loadLevel(0);
+    this.prepareLevel(true);
+  }
+
+  prepareLevel(resetStats) {
+    if (resetStats) {
+      this.health = 100;
+      this.kills = 0;
+      this.currentWeapon = 0;
+      this.weapons.forEach((w, idx) => { w.group.visible = idx === 0; });
+    }
     this.shootCd = 0;
     this.shake = 0;
-    this.boss = null;
     this.firing = false;
-    this.currentWeapon = 0;
-    this.weapons.forEach((w, idx) => { w.group.visible = idx === 0; });
     document.getElementById('bossbar').classList.add('hidden');
     this.yaw = Math.PI;
     this.pitch = 0;
@@ -150,6 +235,18 @@ export class Game {
     }
     this.totalEnemies = this.enemies.length;
     this.updateHUD();
+  }
+
+  onBossDefeated() {
+    this.boss = null;
+    this.updateBossBar();
+    if (this.levelIndex < LEVELS.length - 1) {
+      this.sfx.levelClear();
+      this.loadLevel(this.levelIndex + 1);
+      this.prepareLevel(false);
+    } else {
+      this.gameOver(true);
+    }
   }
 
   /* ----------------------------- Eventos ----------------------------- */
@@ -259,6 +356,8 @@ export class Game {
       this.updatePlayer(dt);
       this.updateEnemies(dt);
       this.updateFireballs(dt);
+      this.updateArrows(dt);
+      this.updateBolts(dt);
       this.updateRockets(dt);
       this.updatePickups(dt);
       this.updateGun(dt);
@@ -338,7 +437,7 @@ export class Game {
   /* ----------------------------- Enemigos ----------------------------- */
   spawnBoss() {
     if (this.boss) return;
-    const e = createEnemy(0, 0, 'boss');
+    const e = createEnemy(0, 0, this.bossType);
     this.scene.add(e.group);
     this.enemies.push(e);
     this.boss = e;
@@ -354,6 +453,7 @@ export class Game {
       return;
     }
     bar.classList.remove('hidden');
+    document.getElementById('bosslabel').textContent = this.bossName || 'BOSS';
     const pct = Math.max(0, Math.round(this.boss.health / this.boss.maxHealth * 100));
     document.getElementById('bossfill').style.width = pct + '%';
   }
@@ -367,17 +467,31 @@ export class Game {
     }
   }
 
-  spawnFireball(e) {
+  shootFireball(x, z, ang) {
     const mesh = new THREE.Mesh(this.fireballGeo, this.fireballMat);
-    mesh.position.set(e.x, 1.25, e.z);
+    mesh.position.set(x, 1.3, z);
     const light = new THREE.PointLight(0xff5500, 2.2, 6);
     mesh.add(light);
     this.scene.add(mesh);
+    this.fireballs.push({ mesh, x, z, vx: Math.cos(ang) * 6, vz: Math.sin(ang) * 6, life: 5 });
+    this.sfx.fireball();
+  }
+
+  spawnFireball(e) {
     const dx = this.player.x - e.x;
     const dz = this.player.z - e.z;
-    const len = Math.hypot(dx, dz) || 1;
-    this.fireballs.push({ mesh, x: e.x, z: e.z, vx: (dx / len) * 6, vz: (dz / len) * 6, life: 5 });
-    this.sfx.fireball();
+    this.shootFireball(e.x, e.z, Math.atan2(dz, dx));
+  }
+
+  // Aliento de fuego del dragón: cono de bolas de fuego hacia el jugador
+  dragonBreath(e) {
+    const dx = this.player.x - e.x;
+    const dz = this.player.z - e.z;
+    const base = Math.atan2(dz, dx);
+    for (let i = -2; i <= 2; i++) {
+      this.shootFireball(e.x, e.z, base + i * 0.16);
+    }
+    this.sfx.dragonRoar();
   }
 
   updateFireballs(dt) {
@@ -397,6 +511,87 @@ export class Game {
         this.scene.remove(fb.mesh);
         this.fireballs.splice(i, 1);
         this.damagePlayer(10);
+      }
+    }
+  }
+
+  /* --------------------------- Proyectiles nuevos --------------------------- */
+  spawnArrow(e) {
+    const mesh = new THREE.Mesh(this.arrowGeo, this.arrowMat);
+    const dx = this.player.x - e.x;
+    const dz = this.player.z - e.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const nx = dx / len, nz = dz / len;
+    mesh.position.set(e.x, 1.35, e.z);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.rotation.y = Math.atan2(dx, dz);
+    this.scene.add(mesh);
+    this.arrows.push({ mesh, x: e.x, z: e.z, vx: nx * 20, vz: nz * 20, life: 3 });
+    this.sfx.arrow();
+  }
+
+  updateArrows(dt) {
+    for (let i = this.arrows.length - 1; i >= 0; i--) {
+      const a = this.arrows[i];
+      a.life -= dt;
+      a.x += a.vx * dt;
+      a.z += a.vz * dt;
+      a.mesh.position.set(a.x, 1.35 + Math.sin(this.clock.elapsedTime * 12) * 0.02, a.z);
+      const hitWall = a.life <= 0 || this.collides(a.x, a.z, 0.1);
+      const d = Math.hypot(this.player.x - a.x, this.player.z - a.z);
+      if (hitWall) {
+        this.scene.remove(a.mesh);
+        this.arrows.splice(i, 1);
+      } else if (d < 0.7 && this.state === 'playing') {
+        this.scene.remove(a.mesh);
+        this.arrows.splice(i, 1);
+        this.damagePlayer(8);
+      }
+    }
+  }
+
+  spawnBolt(e) {
+    const mesh = new THREE.Mesh(this.boltGeo, this.boltMat);
+    const dx = this.player.x - e.x;
+    const dz = this.player.z - e.z;
+    const len = Math.hypot(dx, dz) || 1;
+    mesh.position.set(e.x, 1.35, e.z);
+    this.scene.add(mesh);
+    this.bolts.push({ mesh, x: e.x, z: e.z, vx: (dx / len) * 16, vz: (dz / len) * 16, life: 4 });
+    this.sfx.bolt();
+  }
+
+  updateBolts(dt) {
+    for (let i = this.bolts.length - 1; i >= 0; i--) {
+      const b = this.bolts[i];
+      b.life -= dt;
+      b.x += b.vx * dt;
+      b.z += b.vz * dt;
+      b.mesh.position.set(b.x, 1.35 + Math.sin(this.clock.elapsedTime * 14) * 0.04, b.z);
+      b.mesh.scale.setScalar(1 + Math.sin(this.clock.elapsedTime * 22) * 0.25);
+      const hitWall = b.life <= 0 || this.collides(b.x, b.z, 0.12);
+      const d = Math.hypot(this.player.x - b.x, this.player.z - b.z);
+      if (hitWall) {
+        this.scene.remove(b.mesh);
+        this.bolts.splice(i, 1);
+      } else if (d < 0.7 && this.state === 'playing') {
+        this.scene.remove(b.mesh);
+        this.bolts.splice(i, 1);
+        this.damagePlayer(12);
+      }
+    }
+  }
+
+  teleportWarlock(e) {
+    for (let i = 0; i < 12; i++) {
+      const x = this.bounds.minX + Math.random() * (this.bounds.maxX - this.bounds.minX);
+      const z = this.bounds.minZ + Math.random() * (this.bounds.maxZ - this.bounds.minZ);
+      if (!this.collides(x, z, 0.5)) {
+        e.x = x;
+        e.z = z;
+        e.group.position.set(x, 0, z);
+        this.sfx.teleport();
+        return;
       }
     }
   }
@@ -442,9 +637,9 @@ export class Game {
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
 
-    // Los voladores y el boss esquivan si el disparo pasa cerca
+    // Los voladores y los bosses esquivan si el disparo pasa cerca
     for (const e of this.enemies) {
-      if (e.type === 'fly' || e.type === 'boss') e.tryDodge(raycaster.ray.origin, raycaster.ray.direction, this);
+      if (e.type === 'fly' || e.type === 'boss' || e.type === 'dragon') e.tryDodge(raycaster.ray.origin, raycaster.ray.direction, this);
     }
 
     const enemyMeshes = this.enemies.filter(e => !e.dying).map(e => e.group);
@@ -627,6 +822,7 @@ export class Game {
     document.getElementById('enemies').textContent = this.enemies.filter(e => !e.dying).length;
     document.getElementById('kills').textContent = this.kills;
     document.getElementById('weapon').textContent = this.weapons[this.currentWeapon].name;
+    document.getElementById('level').textContent = this.levelIndex + 1;
   }
 
   gameOver(win) {
@@ -637,7 +833,7 @@ export class Game {
     document.getElementById('bossbar').classList.add('hidden');
     document.getElementById('endTitle').textContent = win ? 'HAS GANADO' : 'HAS MUERTO';
     document.getElementById('endStats').textContent = win
-      ? `${this.kills} demonios eliminados, incluido el OGro demonio · Vida restante: ${Math.max(0, Math.round(this.health))}`
+      ? `${this.kills} demonios eliminados en total · Vida restante: ${Math.max(0, Math.round(this.health))}`
       : `${this.kills} de ${this.totalEnemies} demonios eliminados · Vida restante: ${Math.max(0, Math.round(this.health))}`;
     document.getElementById('end').classList.remove('hidden');
   }

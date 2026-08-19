@@ -267,6 +267,110 @@ export class Sfx {
     o.start(t); o.stop(t + 0.7);
   }
 
+  arrow() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(1600, t);
+    o.frequency.exponentialRampToValueAtTime(500, t + 0.12);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.18, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+    o.connect(g).connect(this.ctx.destination);
+    o.start(t); o.stop(t + 0.14);
+  }
+
+  bolt() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(900, t);
+    o.frequency.exponentialRampToValueAtTime(200, t + 0.25);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.22, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+    o.connect(g).connect(this.ctx.destination);
+    o.start(t); o.stop(t + 0.27);
+  }
+
+  dragonRoar() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const master = this.ctx.createGain();
+    master.gain.setValueAtTime(0.001, t);
+    master.gain.exponentialRampToValueAtTime(0.7, t + 0.06);
+    master.gain.exponentialRampToValueAtTime(0.001, t + 1.0);
+    master.connect(this.ctx.destination);
+
+    [55, 60, 66, 74].forEach(f => {
+      const o = this.ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f, t);
+      o.frequency.exponentialRampToValueAtTime(f * 0.7, t + 0.9);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.2, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+      o.connect(g).connect(master);
+      o.start(t); o.stop(t + 0.95);
+    });
+
+    const sh = this.ctx.createOscillator();
+    sh.type = 'square';
+    sh.frequency.setValueAtTime(500, t);
+    sh.frequency.exponentialRampToValueAtTime(150, t + 0.9);
+    const sg = this.ctx.createGain();
+    sg.gain.setValueAtTime(0.12, t);
+    sg.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+    sh.connect(sg).connect(master);
+    sh.start(t); sh.stop(t + 0.95);
+
+    // Chisporroteo de fuego
+    const buf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * 0.5), this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const filt = this.ctx.createBiquadFilter();
+    filt.type = 'highpass';
+    filt.frequency.value = 800;
+    const ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(0.3, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+    src.connect(filt).connect(ng).connect(master);
+    src.start(t); src.stop(t + 0.52);
+  }
+
+  teleport() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(200, t);
+    o.frequency.exponentialRampToValueAtTime(1400, t + 0.25);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.25, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+    o.connect(g).connect(this.ctx.destination);
+    o.start(t); o.stop(t + 0.32);
+  }
+
+  levelClear() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    [392, 523, 659, 784, 1046].forEach((f, i) => {
+      const o = this.ctx.createOscillator();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(f, t + i * 0.11);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.2, t + i * 0.11);
+      g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.11 + 0.4);
+      o.connect(g).connect(this.ctx.destination);
+      o.start(t + i * 0.11); o.stop(t + i * 0.11 + 0.42);
+    });
+  }
+
   fanfare(win) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;

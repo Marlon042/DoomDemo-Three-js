@@ -4,6 +4,36 @@ Todas las fechas están en formato local (GMT-6).
 
 ---
 
+## [2026-08-18 02:45] — Nivel 2: Ruinas al amanecer
+
+### Añadido
+- **Segundo nivel "RUINAS AL AMANECER"**: tras derrotar al OGro demonio se carga automáticamente el nivel 2 (con sonido de nivel superado).
+  - Arena abierta al aire libre, **sin techo**: cielo despejado de amanecer, niebla cálida y **luz de sol diurna** con sombras.
+  - Tema luminoso (luz hemisférica intensa + sol direccional), contrastando con la oscuridad del nivel 1.
+  - Pilares de piedra clara y suelo de arena.
+  - 20 enemigos regulares (imps, demonios de fuego, voladores, arqueros esqueleto y brujos demoníacos) y 2 botiquines.
+- **2 nuevos enemigos**:
+  - **Arquero esqueleto**: se mantiene a distancia, se mueve en paralelo y dispara **flechas** veloces (8 de daño). Modelo de hueso con arco, carcaj y ojos brillantes.
+  - **Brujo demoníaco**: mantiene distancia media, dispara **rayos de energía** rápidos (12 de daño) y **se teletransporta** si el jugador se acerca demasiado. Modelo con túnica y capucha violetas y orbe verde brillante.
+- **Boss final del nivel 2: "Dragón demoníaco"** (diferente al OGro):
+  - 800 de vida, vuela alto y merodea en círculos alrededor del jugador.
+  - **Aliento de fuego**: cada ~2.2 s escupe un cono de 5 bolas de fuego hacia el jugador.
+  - Ataca en picada (22 de daño) si te acercas demasiado y **esquiva balas** en el aire.
+  - Modelo de dragón rojo: cuello, cabeza con cuernos, cola con pincho, patas y grandes alas.
+- **HUD**: nuevo indicador **NIVEL** en la barra superior.
+- **Barra del boss dinámica**: muestra el nombre del jefe actual (OGRO DEMONIO / DRAGÓN DEMONÍACO).
+- **Sonidos nuevos**: flecha, rayo de energía, rugido de dragón (con chisporroteo de fuego), teletransporte y melodía de nivel superado.
+
+### Modificado
+- **Sistema de niveles**: el código se refactorizó a una lista `LEVELS[]` con tema propio por nivel (cielo, niebla, colores de suelo/muros/techo, iluminación, antorchas y techo o ausencia del mismo).
+- **Flujo de victoria**: derrotar al boss del nivel 1 ya no termina el juego; pasa al nivel 2. La partida se gana al derrotar al Dragón demoníaco.
+- Las estadísticas de muertos se mantienen acumuladas entre niveles.
+
+### Archivos modificados
+- `js/level.js`, `js/enemies.js`, `js/game.js`, `js/sfx.js`, `index.html`
+
+---
+
 ## [2026-08-18 02:10] — Boss final: OGro demonio
 
 ### Añadido

@@ -5,32 +5,89 @@ export const TILE = 2;
 export const WALL_H = 8;
 
 // Nivel: # pared · . suelo · P jugador · E imp · F demonio de fuego · V demonio volador · H botiquín · T antorcha
-export const MAP = [
-  "########################",
-  "#...T..........T.......#",
-  "#.P...........#........#",
-  "#.................E....#",
-  "#......#......E........#",
-  "#..E...#......T........#",
-  "#......#...............#",
-  "#........V.............#",
-  "#....#........F........#",
-  "#....#.................#",
-  "#..V..........#....E...#",
-  "#..........T..#........#",
-  "#...........#..#.......#",
-  "#...H........#.....F...#",
-  "#..........#.........E.#",
-  "#..........#.......T...#",
-  "#..E.....H.............#",
-  "########################",
+// Nivel 2 añade: A arquero esqueleto · W brujo demoníaco
+export const LEVELS = [
+  {
+    name: 'ARENA INFERNAL',
+    bossType: 'boss',
+    bossName: 'OGRO DEMONIO',
+    map: [
+      "########################",
+      "#...T..........T.......#",
+      "#.P...........#........#",
+      "#.................E....#",
+      "#......#......E........#",
+      "#..E...#......T........#",
+      "#......#...............#",
+      "#........V.............#",
+      "#....#........F........#",
+      "#....#.................#",
+      "#..V..........#....E...#",
+      "#..........T..#........#",
+      "#...........#..#.......#",
+      "#...H........#.....F...#",
+      "#..........#.........E.#",
+      "#..........#.......T...#",
+      "#..E.....H.............#",
+      "########################",
+    ],
+    theme: {
+      sky: 0x0a0505,
+      fog: 0x0a0505, fogNear: 18, fogFar: 55,
+      floor: [52, 52, 48],
+      ceil: [26, 24, 26],
+      wall: [88, 72, 60],
+      hemi: [0x2a2018, 0x0a0805, 0.45],
+      sun: null,
+      hasCeiling: true,
+      hasTorches: true,
+    },
+  },
+  {
+    name: 'RUINAS AL AMANECER',
+    bossType: 'dragon',
+    bossName: 'DRAGÓN DEMONÍACO',
+    map: [
+      "########################",
+      "#......................#",
+      "#.P...........E........#",
+      "#......................#",
+      "#......#.......#.....A.#",
+      "#..A...#..V....#..V....#",
+      "#......#.......#.....F.#",
+      "#......#########..W....#",
+      "#.W....#..........#....#",
+      "#......#....H.....#.E..#",
+      "#......#..........#....#",
+      "#..E...#########...#.A.#",
+      "#......................#",
+      "#.A.....W....H...E.....#",
+      "#..........V...........#",
+      "#..F..........W....A...#",
+      "#...E..............E...#",
+      "########################",
+    ],
+    theme: {
+      sky: 0xffd9b8,
+      fog: 0xffdcbe, fogNear: 30, fogFar: 90,
+      floor: [214, 186, 143],
+      ceil: [0, 0, 0],
+      wall: [233, 217, 190],
+      hemi: [0xfff4e0, 0xc8a878, 1.1],
+      sun: { color: 0xffe0b0, intensity: 1.6 },
+      hasCeiling: false,
+      hasTorches: false,
+    },
+  },
 ];
 
-export const COLS = MAP[0].length;
-export const ROWS = MAP.length;
+export function buildLevel(scene, def) {
+  const MAP = def.map;
+  const COLS = MAP[0].length;
+  const ROWS = MAP.length;
+  const th = def.theme;
 
-export function buildLevel(scene) {
-  const floorTex = noiseTexture(52, 52, 48);
+  const floorTex = noiseTexture(...th.floor);
   floorTex.repeat.set(COLS, ROWS);
   const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.95 });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(COLS * TILE, ROWS * TILE), floorMat);
@@ -38,15 +95,19 @@ export function buildLevel(scene) {
   floor.receiveShadow = true;
   scene.add(floor);
 
-  const ceilTex = noiseTexture(26, 24, 26);
-  ceilTex.repeat.set(COLS, ROWS);
-  const ceilMat = new THREE.MeshStandardMaterial({ map: ceilTex, roughness: 0.95 });
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(COLS * TILE, ROWS * TILE), ceilMat);
-  ceil.rotation.x = Math.PI / 2;
-  ceil.position.y = WALL_H;
-  scene.add(ceil);
+  // Techo (solo en interiores)
+  let ceiling = null;
+  if (th.hasCeiling) {
+    const ceilTex = noiseTexture(...th.ceil);
+    ceilTex.repeat.set(COLS, ROWS);
+    const ceilMat = new THREE.MeshStandardMaterial({ map: ceilTex, roughness: 0.95 });
+    ceiling = new THREE.Mesh(new THREE.PlaneGeometry(COLS * TILE, ROWS * TILE), ceilMat);
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.position.y = WALL_H;
+    scene.add(ceiling);
+  }
 
-  const wallTex = noiseTexture(88, 72, 60);
+  const wallTex = noiseTexture(...th.wall);
   const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.9 });
   const wallGeo = new THREE.BoxGeometry(TILE, WALL_H, TILE);
 
@@ -77,7 +138,7 @@ export function buildLevel(scene) {
         scene.add(m);
         wallMeshes.push(m);
         walls.push({ minX: wx - 1, maxX: wx + 1, minZ: wz - 1, maxZ: wz + 1 });
-      } else if (c === 'T') {
+      } else if (c === 'T' && th.hasTorches) {
         const t = buildTorch(wx, wz, 3.4);
         scene.add(t.group);
         scene.add(t.light);
@@ -91,6 +152,10 @@ export function buildLevel(scene) {
         enemySpawns.push({ x: wx, z: wz, type: 'fire' });
       } else if (c === 'V') {
         enemySpawns.push({ x: wx, z: wz, type: 'fly' });
+      } else if (c === 'A') {
+        enemySpawns.push({ x: wx, z: wz, type: 'archer' });
+      } else if (c === 'W') {
+        enemySpawns.push({ x: wx, z: wz, type: 'warlock' });
       } else if (c === 'H') {
         const p = createPickupMesh(wx, wz);
         scene.add(p.group);
@@ -100,32 +165,34 @@ export function buildLevel(scene) {
   }
 
   // Antorchas fijas en los muros del contorno (interior)
-  const bz = -(ROWS / 2) * TILE + 1;
-  const bz2 = (ROWS / 2) * TILE - 1;
-  const bx = -(COLS / 2) * TILE + 1;
-  const bx2 = (COLS / 2) * TILE - 1;
-  for (const c of [3, 7, 11, 15, 19]) {
-    const x = (c - COLS / 2) * TILE;
-    const t1 = buildTorch(x, bz, 3.4);
-    scene.add(t1.group); scene.add(t1.light); torches.push(t1);
-    const t2 = buildTorch(x, bz2, 3.4);
-    scene.add(t2.group); scene.add(t2.light); torches.push(t2);
-  }
-  for (const r of [4, 9, 14]) {
-    const z = (r - ROWS / 2) * TILE;
-    const t3 = buildTorch(bx, z, 3.4);
-    scene.add(t3.group); scene.add(t3.light); torches.push(t3);
-    const t4 = buildTorch(bx2, z, 3.4);
-    scene.add(t4.group); scene.add(t4.light); torches.push(t4);
+  if (th.hasTorches) {
+    const bz = -(ROWS / 2) * TILE + 1;
+    const bz2 = (ROWS / 2) * TILE - 1;
+    const bx = -(COLS / 2) * TILE + 1;
+    const bx2 = (COLS / 2) * TILE - 1;
+    for (const c of [3, 7, 11, 15, 19]) {
+      const x = (c - COLS / 2) * TILE;
+      const t1 = buildTorch(x, bz, 3.4);
+      scene.add(t1.group); scene.add(t1.light); torches.push(t1);
+      const t2 = buildTorch(x, bz2, 3.4);
+      scene.add(t2.group); scene.add(t2.light); torches.push(t2);
+    }
+    for (const r of [4, 9, 14]) {
+      const z = (r - ROWS / 2) * TILE;
+      const t3 = buildTorch(bx, z, 3.4);
+      scene.add(t3.group); scene.add(t3.light); torches.push(t3);
+      const t4 = buildTorch(bx2, z, 3.4);
+      scene.add(t4.group); scene.add(t4.light); torches.push(t4);
+    }
+
+    // Lámparas colgantes del techo (iluminación central)
+    for (const [lx, lz] of [[0, 0], [14, -10], [14, 10], [-14, -10], [-14, 10]]) {
+      const lamp = buildHangingLamp(lx, lz);
+      scene.add(lamp.group); scene.add(lamp.light); torches.push(lamp);
+    }
   }
 
-  // Lámparas colgantes del techo (iluminación central)
-  for (const [lx, lz] of [[0, 0], [14, -10], [14, 10], [-14, -10], [-14, 10]]) {
-    const lamp = buildHangingLamp(lx, lz);
-    scene.add(lamp.group); scene.add(lamp.light); torches.push(lamp);
-  }
-
-  return { walls, wallMeshes, enemySpawns, pickups, torches, playerStart, bounds };
+  return { walls, wallMeshes, floor, ceiling, enemySpawns, pickups, torches, playerStart, bounds };
 }
 
 function buildHangingLamp(x, z) {
