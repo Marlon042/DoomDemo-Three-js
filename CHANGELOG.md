@@ -4,6 +4,26 @@ Todas las fechas están en formato local (GMT-6).
 
 ---
 
+## [2026-08-18 05:10] — Nivel 2 rediseñado: ruinas con obstáculos de altura variable
+
+### Añadido
+- **Sistema de obstáculos de ruinas** en `level.js`: nuevo tipo de elemento de mapa con 5 clases, todas con colisión (bloquean jugador, enemigos, balas, flechas, rayos y cohetes):
+  - `b` — escombros bajos (1 tile, ~0.9 de alto).
+  - `B` — bloque de piedra medio (1 tile, ~2.2 de alto).
+  - `C` — columna rota alta (1 tile, ~5.6 de alto, rompe la línea de visión).
+  - `S` — losa caída tumbada (2 tiles de ancho, ~1.5 de alto).
+  - `R` — montículo grande de escombros (2×2 tiles, ~1.1 de alto).
+- **Nivel 2 «RUINAS AL AMANECER» rediseñado**: se eliminaron los pasillos de paredes interiores a altura completa; ahora el mapa es un campo abierto salpicado de 36 obstáculos de distintas alturas y tamaños que obligan a esquivar, buscar cobertura y planificar la ruta.
+- Los obstáculos usan la textura de piedra del tema con acentos oscuros, proyectan sombra (aprovechando el sol del amanecer) y se limpian correctamente al cambiar de nivel.
+
+### Modificado
+- `js/level.js`: `OBSTACLES` + `buildObstacle()`, manejo de las nuevas letras en `buildLevel` y nuevo mapa del nivel 2.
+
+### Archivos modificados
+- `js/level.js`
+
+---
+
 ## [2026-08-18 04:35] — Barras de vida en enemigos y ventana de nivel superado
 
 ### Añadido
