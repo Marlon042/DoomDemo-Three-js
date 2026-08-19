@@ -21,6 +21,7 @@
     <div id="crosshair"></div>
     <div id="topbar">
       <span class="stat">VIDA <b id="health">100</b></span>
+      <span class="stat">VIDAS <span id="lives"></span></span>
       <span class="stat">ARMA <b id="weapon">PISTOLA</b></span>
       <span class="stat">NIVEL <b id="level">1</b></span>
       <span class="stat">DEMONIOS <b id="enemies">0</b></span>
@@ -89,6 +90,17 @@
       <pre id="debrief" class="debrief hidden"></pre>
       <button id="btnAgain" class="btn primary">JUGAR DE NUEVO</button>
       <button id="btnMenu2" class="btn">MENÚ PRINCIPAL</button>
+    </div>
+  </div>
+
+  <!-- Nivel superado -->
+  <div id="levelClear" class="overlay hidden">
+    <div class="panel">
+      <h2 id="clearTitle" class="panel-title">NIVEL SUPERADO</h2>
+      <p id="clearStats" class="menu-text"></p>
+      <p class="menu-text">NIVEL SIGUIENTE: <b id="clearNextName"></b></p>
+      <button id="btnContinue" class="btn primary">CONTINUAR AL SIGUIENTE NIVEL</button>
+      <button id="btnClearMenu" class="btn">MENÚ PRINCIPAL</button>
     </div>
   </div>
 

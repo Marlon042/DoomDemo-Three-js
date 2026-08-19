@@ -8,6 +8,10 @@ export class Enemy {
     this.dieT = 0;
     this.hitFlash = 0;
     this.health = 100;
+    this.maxHealth = 100;
+    this.barY = 2;
+    this.barScale = 1.1;
+    this.barT = 0;
     this.speed = 1;
     this.x = 0;
     this.z = 0;
@@ -33,6 +37,7 @@ export class Enemy {
   // Devuelve true cuando termina la animación de muerte (listo para eliminar)
   update(dt, game) {
     if (this.dying) {
+      if (this.barSprite) this.barSprite.visible = false;
       this.dieT += dt;
       const k = 1 - Math.min(1, this.dieT / 0.5);
       this.group.scale.setScalar(Math.max(0.001, k));
@@ -40,8 +45,43 @@ export class Enemy {
       return this.dieT >= 0.5;
     }
     this.updateHitFlash(dt);
+    if (this.barT > 0) {
+      this.barT -= dt;
+      if (this.barT <= 0 && this.barSprite) this.barSprite.visible = false;
+    }
     this.onUpdate(dt, game);
     return false;
+  }
+
+  buildHealthBar() {
+    this.barCanvas = document.createElement('canvas');
+    this.barCanvas.width = 64;
+    this.barCanvas.height = 8;
+    this.barCtx = this.barCanvas.getContext('2d');
+    this.barTexture = new THREE.CanvasTexture(this.barCanvas);
+    const mat = new THREE.SpriteMaterial({ map: this.barTexture, transparent: true });
+    this.barSprite = new THREE.Sprite(mat);
+    this.barSprite.scale.set(this.barScale, this.barScale * 0.15, 1);
+    this.barSprite.position.y = this.barY;
+    this.barSprite.renderOrder = 10;
+    this.barSprite.visible = false;
+    this.group.add(this.barSprite);
+    this.updateBar();
+  }
+
+  updateBar() {
+    if (!this.barCtx) return;
+    const w = 64, h = 8;
+    const ctx = this.barCtx;
+    ctx.clearRect(0, 0, w, h);
+    const pct = Math.max(0, Math.min(1, this.health / this.maxHealth));
+    ctx.fillStyle = 'rgba(8, 2, 2, 0.9)';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#ff3020';
+    ctx.fillRect(1, 1, (w - 2) * pct, h - 2);
+    ctx.strokeStyle = '#7a1010';
+    ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
+    this.barTexture.needsUpdate = true;
   }
 
   updateHitFlash(dt) {
@@ -64,6 +104,9 @@ export class Enemy {
       if (m.isMesh && m.material.color) m.material.emissive = new THREE.Color(0xff0000);
     });
     game.sfx.hit();
+    this.updateBar();
+    this.barT = 2.5;
+    if (this.barSprite) this.barSprite.visible = true;
 
     if (this.health <= 0) {
       this.dying = true;
@@ -101,8 +144,10 @@ export class Imp extends Enemy {
   constructor(x, z) {
     super('imp');
     this.health = 100;
+    this.maxHealth = 100;
     this.speed = 1.7;
     this.attackCd = 0.5 + Math.random();
+    this.barY = 2;
 
     const bodyMat = new THREE.MeshStandardMaterial({ color: 0x7a1f14, roughness: 0.8 });
     const headMat = new THREE.MeshStandardMaterial({ color: 0x4a2a16, roughness: 0.8 });
@@ -127,6 +172,7 @@ export class Imp extends Enemy {
     head.castShadow = true;
     this.group.add(body, head, eyeL, eyeR, hornL, hornR);
     this.place(x, z);
+    this.buildHealthBar();
   }
 
   onUpdate(dt, game) {
@@ -156,8 +202,10 @@ export class FireDemon extends Enemy {
   constructor(x, z) {
     super('fire');
     this.health = 120;
+    this.maxHealth = 120;
     this.speed = 1.2;
     this.castCd = 1.5 + Math.random() * 1.5;
+    this.barY = 2.4;
 
     const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1c3320, roughness: 0.85 });
     const darkMat = new THREE.MeshStandardMaterial({ color: 0x101a12, roughness: 0.8 });
@@ -193,6 +241,7 @@ export class FireDemon extends Enemy {
     head.castShadow = true;
     this.group.add(body, chest, crystal, head, eyeL, eyeR, hornL, hornR, handL, handR, this.orb);
     this.place(x, z);
+    this.buildHealthBar();
   }
 
   onUpdate(dt, game) {
@@ -234,6 +283,7 @@ export class FlyingDemon extends Enemy {
   constructor(x, z) {
     super('fly');
     this.health = 80;
+    this.maxHealth = 80;
     this.speed = 2.2;
     this.fly = true;
     this.attackCd = 0.8 + Math.random();
@@ -241,6 +291,7 @@ export class FlyingDemon extends Enemy {
     this.dodgeT = 0;
     this.dodgeX = 0;
     this.dodgeZ = 0;
+    this.barY = 1.35;
 
     const bodyMat = new THREE.MeshStandardMaterial({ color: 0x3b2a5a, roughness: 0.8 });
     const darkMat = new THREE.MeshStandardMaterial({ color: 0x1c1430, roughness: 0.8 });
@@ -282,6 +333,7 @@ export class FlyingDemon extends Enemy {
     head.castShadow = true;
     this.group.add(body, head, eyeL, eyeR, tail, hornL, hornR, wingL, wingR);
     this.place(x, z, 4.2);
+    this.buildHealthBar();
   }
 
   onUpdate(dt, game) {
@@ -359,6 +411,8 @@ export class Boss extends Enemy {
     this.dodgeT = 0;
     this.dodgeX = 0;
     this.dodgeZ = 0;
+    this.barY = 3.7;
+    this.barScale = 1.8;
 
     const skinMat = new THREE.MeshStandardMaterial({ color: 0x5a1414, roughness: 0.85 });
     const darkMat = new THREE.MeshStandardMaterial({ color: 0x2a0a0a, roughness: 0.8 });
@@ -424,6 +478,7 @@ export class Boss extends Enemy {
     head.castShadow = true;
     this.group.add(legL, legR, body, belly, chest, shoulderL, shoulderR, armL, armR, fistL, fistR, head, jaw, eyeL, eyeR, hornL, hornR, wingL, wingR);
     this.place(x, z);
+    this.buildHealthBar();
   }
 
   onUpdate(dt, game) {
@@ -518,8 +573,10 @@ export class Archer extends Enemy {
   constructor(x, z) {
     super('archer');
     this.health = 80;
+    this.maxHealth = 80;
     this.speed = 1.7;
     this.shootCd = 1.2 + Math.random() * 0.8;
+    this.barY = 2;
 
     const boneMat = new THREE.MeshStandardMaterial({ color: 0xd9d2c0, roughness: 0.7 });
     const darkBone = new THREE.MeshStandardMaterial({ color: 0x8a8474, roughness: 0.8 });
@@ -564,6 +621,7 @@ export class Archer extends Enemy {
     head.castShadow = true;
     this.group.add(pelvis, torso, head, jaw, eyeL, eyeR, legL, legR, armL, armR, bow, arrow, quiver);
     this.place(x, z);
+    this.buildHealthBar();
   }
 
   onUpdate(dt, game) {
@@ -604,9 +662,11 @@ export class Warlock extends Enemy {
   constructor(x, z) {
     super('warlock');
     this.health = 150;
+    this.maxHealth = 150;
     this.speed = 1.3;
     this.castCd = 1.6 + Math.random();
     this.teleportCd = 4 + Math.random() * 3;
+    this.barY = 2.45;
 
     const robeMat = new THREE.MeshStandardMaterial({ color: 0x3a1650, roughness: 0.85 });
     const hoodMat = new THREE.MeshStandardMaterial({ color: 0x2a0f3d, roughness: 0.8 });
@@ -636,6 +696,7 @@ export class Warlock extends Enemy {
     head.castShadow = true;
     this.group.add(robe, trim, head, hood, eyeL, eyeR, this.orb, armL, armR);
     this.place(x, z);
+    this.buildHealthBar();
   }
 
   onUpdate(dt, game) {
@@ -692,6 +753,8 @@ export class Dragon extends Enemy {
     this.dodgeT = 0;
     this.dodgeX = 0;
     this.dodgeZ = 0;
+    this.barY = 2.8;
+    this.barScale = 1.8;
 
     const scaleMat = new THREE.MeshStandardMaterial({ color: 0x7a1a14, roughness: 0.85 });
     const darkMat = new THREE.MeshStandardMaterial({ color: 0x3a0d0a, roughness: 0.8 });
@@ -767,6 +830,7 @@ export class Dragon extends Enemy {
     head.castShadow = true;
     this.group.add(body, belly, chest, neck, head, snout, eyeL, eyeR, hornL, hornR, tail1, tail2, tailSpike, legL, legR, legFwdL, legFwdR, wingL, wingR);
     this.place(x, z, this.flyY);
+    this.buildHealthBar();
   }
 
   onUpdate(dt, game) {

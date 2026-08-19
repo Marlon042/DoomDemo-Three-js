@@ -4,6 +4,44 @@ Todas las fechas están en formato local (GMT-6).
 
 ---
 
+## [2026-08-18 04:35] — Barras de vida en enemigos y ventana de nivel superado
+
+### Añadido
+- **Barra de vida encima de cada enemigo**: sprite que siempre mira a la cámara, sobre la cabeza; se rellena según `health/maxHealth`. Aparece solo cuando el enemigo recibe daño y se oculta tras 2.5s sin ser golpeado (y al morir). Escala según el tamaño del enemigo (más ancha en boss y dragón).
+- **Ventana de fin de nivel**: al derrotar al boss de un nivel (que no sea el último) aparece un panel «NIVEL SUPERADO» con:
+  - Título del nivel completado, demonios eliminados y vidas restantes.
+  - Nombre del siguiente nivel y botón **CONTINUAR AL SIGUIENTE NIVEL**.
+  - Botón para volver al menú principal.
+- El paso de nivel ya **no es automático**: al continuar se carga el nivel siguiente conservando la secuencia de arranque DOS (`CARGA DE NIVEL 2: RUINAS AL AMANECER...`) y las estadísticas/vidas acumuladas.
+
+### Modificado
+- `js/enemies.js`: `maxHealth` por enemigo, método `buildHealthBar()`/`updateBar()` (sprite con textura de canvas), ocultado de la barra al morir.
+- `js/game.js`: `showLevelClear()`/`continueToNextLevel()`; `onBossDefeated()` ya no carga el nivel solo; nuevos botones en `bindEvents`.
+- `index.html`: overlay `#levelClear` con el panel y botones.
+
+### Archivos modificados
+- `js/enemies.js`, `js/game.js`, `index.html`
+
+---
+
+## [2026-08-18 04:05] — Sistema de vidas (3 pentagramas)
+
+### Añadido
+- **3 vidas iniciales**: al morir se consume una vida y el jugador reaparece en el punto de inicio con vida completa y 1.5s de invulnerabilidad (no puede morir justo al reaparecer).
+- **HUD de vidas**: pentagramas rojos en la barra superior que se apagan (oscurecen) al perder vidas.
+- **Game over real**: al gastar las 3 vidas se pierde la partida con la pantalla «HAS MUERTO».
+- Nueva estadística `lives`/`maxLives` (preparada para que futuras mecánicas añadan vidas, con tope en `maxLives`).
+
+### Modificado
+- `js/game.js`: `onPlayerDeath()` (consumo de vida + respawn), invulnerabilidad post-respawn, HUD de pentagramas.
+- `index.html`: elemento `VIDAS` en la barra superior.
+- `style.css`: estilo de los pentagramas con glow rojo.
+
+### Archivos modificados
+- `js/game.js`, `index.html`, `style.css`
+
+---
+
 ## [2026-08-18 03:40] — Mejoras de interfaz: consola, debriefing, alerta, radar y CRT
 
 ### Añadido

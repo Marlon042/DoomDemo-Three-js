@@ -47,6 +47,9 @@ export class Game {
     this.yaw = Math.PI;
     this.pitch = 0;
     this.health = 100;
+    this.lives = 3;
+    this.maxLives = 3;
+    this.invulnT = 0;
     this.kills = 0;
     this.totalEnemies = 0;
     this.shootCd = 0;
@@ -237,6 +240,8 @@ export class Game {
   prepareLevel(resetStats) {
     if (resetStats) {
       this.health = 100;
+      this.lives = 3;
+      this.invulnT = 0;
       this.kills = 0;
       this.currentWeapon = 0;
       this.weapons.forEach((w, idx) => { w.group.visible = idx === 0; });
@@ -272,14 +277,32 @@ export class Game {
     this.boss = null;
     this.updateBossBar();
     if (this.levelIndex < LEVELS.length - 1) {
-      this.sfx.levelClear();
-      this.loadLevel(this.levelIndex + 1);
-      this.prepareLevel(false);
-      this.log('>>> NIVEL ' + (this.levelIndex + 1) + ' CARGADO: ' + this.levelName, true);
-      this.levelBoot();
+      this.showLevelClear();
     } else {
       this.gameOver(true);
     }
+  }
+
+  showLevelClear() {
+    this.state = 'cleared';
+    this.firing = false;
+    document.exitPointerLock();
+    this.sfx.levelClear();
+    this.log('>>> NIVEL ' + (this.levelIndex + 1) + ' SUPERADO: ' + this.levelName, true);
+    document.getElementById('clearTitle').textContent = 'NIVEL ' + (this.levelIndex + 1) + ' SUPERADO';
+    document.getElementById('clearStats').textContent = this.kills + ' demonios eliminados · Vidas: ' + this.lives + '/' + this.maxLives;
+    document.getElementById('clearNextName').textContent = LEVELS[this.levelIndex + 1].name;
+    document.getElementById('levelClear').classList.remove('hidden');
+  }
+
+  continueToNextLevel() {
+    document.getElementById('levelClear').classList.add('hidden');
+    this.loadLevel(this.levelIndex + 1);
+    this.prepareLevel(false);
+    this.log('>>> NIVEL ' + (this.levelIndex + 1) + ' CARGADO: ' + this.levelName, true);
+    this.levelBoot();
+    this.state = 'playing';
+    this.requestLock();
   }
 
   levelBoot() {
@@ -318,6 +341,8 @@ export class Game {
     document.getElementById('btnMenu').addEventListener('click', () => this.toMenu());
     document.getElementById('btnAgain').addEventListener('click', () => this.startGame());
     document.getElementById('btnMenu2').addEventListener('click', () => this.toMenu());
+    document.getElementById('btnContinue').addEventListener('click', () => this.continueToNextLevel());
+    document.getElementById('btnClearMenu').addEventListener('click', () => this.toMenu());
 
     document.addEventListener('keydown', e => {
       if (e.code === 'Backquote') {
@@ -377,6 +402,7 @@ export class Game {
     document.getElementById('menu').classList.add('hidden');
     document.getElementById('pause').classList.add('hidden');
     document.getElementById('end').classList.add('hidden');
+    document.getElementById('levelClear').classList.add('hidden');
     document.getElementById('hud').classList.remove('hidden');
     this.logEl.innerHTML = '';
     this.log('INICIANDO DOOM.EXE');
@@ -399,6 +425,7 @@ export class Game {
     document.exitPointerLock();
     document.getElementById('pause').classList.add('hidden');
     document.getElementById('end').classList.add('hidden');
+    document.getElementById('levelClear').classList.add('hidden');
     document.getElementById('hud').classList.add('hidden');
     document.getElementById('menu').classList.remove('hidden');
   }
@@ -444,6 +471,7 @@ export class Game {
     this.updateParticles(dt);
 
     if (this.faceFlashT > 0) this.faceFlashT = Math.max(0, this.faceFlashT - dt);
+    if (this.invulnT > 0) this.invulnT = Math.max(0, this.invulnT - dt);
     this.drawFace();
 
     const camX = this.player.x;
@@ -606,6 +634,7 @@ export class Game {
   damagePlayer(amount) {
     if (this.state !== 'playing') return;
     if (this.godMode) return;
+    if (this.invulnT > 0) return;
     this.health -= amount;
     this.damageTaken += amount;
     this.killStreak = 0;
@@ -617,7 +646,31 @@ export class Game {
     dmg.classList.add('flash');
     setTimeout(() => dmg.classList.remove('flash'), 120);
     this.updateHUD();
-    if (this.health <= 0) this.gameOver(false);
+    if (this.health <= 0) this.onPlayerDeath();
+  }
+
+  onPlayerDeath() {
+    this.lives--;
+    if (this.lives <= 0) {
+      this.health = 0;
+      this.updateHUD();
+      this.gameOver(false);
+      return;
+    }
+    this.health = 100;
+    this.invulnT = 1.5;
+    this.killStreak = 0;
+    this.shake = 0.6;
+    this.player.x = this.playerStart.x;
+    this.player.z = this.playerStart.z;
+    this.yaw = Math.PI;
+    this.pitch = 0;
+    this.sfx.hurt();
+    this.log('VIDA PERDIDA · QUEDAN ' + this.lives + '/' + this.maxLives, true);
+    const dmg = document.getElementById('damage');
+    dmg.classList.add('flash');
+    setTimeout(() => dmg.classList.remove('flash'), 120);
+    this.updateHUD();
   }
 
   /* --------------------------- Consola interactiva --------------------------- */
@@ -1140,6 +1193,11 @@ export class Game {
     document.getElementById('kills').textContent = this.kills;
     document.getElementById('weapon').textContent = this.weapons[this.currentWeapon].name;
     document.getElementById('level').textContent = this.levelIndex + 1;
+    const pentagram = (on) =>
+      `<svg class="pent" viewBox="0 0 20 20" width="16" height="16"><path d="M10,1 L7.98,12.78 L1.44,12.78 L6.73,8.94 L4.71,2.72 L10,6.56 L15.29,2.72 L13.27,8.94 L18.56,12.78 L12.02,12.78 Z" fill="${on ? '#ff4433' : '#3a0d08'}" stroke="#ff3020" stroke-width="1"/></svg>`;
+    let html = '';
+    for (let i = 0; i < this.maxLives; i++) html += pentagram(i < this.lives);
+    document.getElementById('lives').innerHTML = html;
   }
 
   gameOver(win) {

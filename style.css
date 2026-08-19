@@ -289,6 +289,17 @@ html, body {
   color: #ff4433;
 }
 
+#lives {
+  display: inline-flex;
+  gap: 3px;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+
+#lives .pent {
+  filter: drop-shadow(0 0 4px rgba(255, 40, 20, 0.7));
+}
+
 #log {
   position: absolute;
   left: 14px;
