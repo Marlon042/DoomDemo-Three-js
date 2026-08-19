@@ -432,19 +432,32 @@ export class Boss extends Enemy {
     this.health = 600;
     this.maxHealth = 600;
     this.speed = 1.3;
-    this.flySpeed = 2.6;
-    this.fly = true;
     this.isBoss = true;
     this.attackCd = 1;
-    this.flyCd = 6 + Math.random() * 4;
-    this.flying = false;
-    this.flyTime = 0;
-    this.flyY = 4.5;
     this.dodgeT = 0;
     this.dodgeX = 0;
     this.dodgeZ = 0;
-    this.barY = 3.7;
+    this.barY = 3.4;
     this.barScale = 1.8;
+
+    // Enrage: al bajar del 40% de vida dispara orbes homing destructibles
+    this.enraged = false;
+    this.breathCd = 2;
+
+    // Ataques en tierra
+    this.chargeCd = 5 + Math.random() * 3;
+    this.charging = false;
+    this.chargeT = 0;
+    this.chargeX = 0;
+    this.chargeZ = 0;
+    this.chargeSpeed = 9;
+    this.slamCd = 6 + Math.random() * 3;
+    this.slamState = 0;
+    this.jumpCd = 8 + Math.random() * 3;
+    this.jumpState = null;
+    this.jumpT = 0;
+    this.jumpTargetX = 0;
+    this.jumpTargetZ = 0;
 
     const skinMat = new THREE.MeshStandardMaterial({ color: 0x5a1414, roughness: 0.85 });
     const darkMat = new THREE.MeshStandardMaterial({ color: 0x2a0a0a, roughness: 0.8 });
@@ -452,6 +465,8 @@ export class Boss extends Enemy {
     const hornMat = new THREE.MeshStandardMaterial({ color: 0xd8d0c0, roughness: 0.4 });
     const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffcc33, emissive: 0xff8800, emissiveIntensity: 1.8 });
     const wingMat = new THREE.MeshStandardMaterial({ color: 0x3a1620, roughness: 0.9 });
+    this.skinMat = skinMat;
+    this.eyeMat = eyeMat;
 
     // Cuerpo grande de ogro
     const legL = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.7, 0.7), skinMat);
@@ -491,7 +506,7 @@ export class Boss extends Enemy {
     hornR.position.x = 0.3;
     hornR.rotation.z = -0.4;
 
-    // Alas
+    // Alas (decorativas en tierra)
     const wingL = new THREE.Group();
     wingL.position.set(-0.95, 2.1, 0);
     const wingMeshL = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 0.9), wingMat);
@@ -514,69 +529,176 @@ export class Boss extends Enemy {
   }
 
   onUpdate(dt, game) {
+    if (!this.enraged && this.health < this.maxHealth * 0.4) this.triggerEnrage(game);
+
     this.attackCd = Math.max(0, this.attackCd - dt);
+    this.chargeCd = Math.max(0, this.chargeCd - dt);
+    this.slamCd = Math.max(0, this.slamCd - dt);
+    this.jumpCd = Math.max(0, this.jumpCd - dt);
+    this.breathCd = Math.max(0, this.breathCd - dt);
+
     const { dx, dz, dist, nx, nz } = this.dirTo(game);
     const t = game.clock.elapsedTime;
 
-    if (this.flying) {
-      // Vuelo: persigue desde el aire, esquiva disparos y ataca en picada
-      this.flyTime += dt;
-      let vx, vz;
-      if (this.dodgeT > 0) {
-        this.dodgeT -= dt;
-        vx = this.dodgeX * this.flySpeed * 2.6;
-        vz = this.dodgeZ * this.flySpeed * 2.6;
-      } else {
-        const sway = Math.sin(t * 2.2 + this.x);
-        vx = nx * this.flySpeed + (-nz * sway) * 0.8;
-        vz = nz * this.flySpeed + (nx * sway) * 0.8;
-      }
-      const tx = this.x + vx * dt;
-      const tz = this.z + vz * dt;
+    // --- Embestida: carga recta, daña al contacto, vulnerable al fallar ---
+    if (this.charging) {
+      this.chargeT -= dt;
+      const tx = this.x + this.chargeX * this.chargeSpeed * dt;
+      const tz = this.z + this.chargeZ * this.chargeSpeed * dt;
       this.slideMove(game, tx, tz, 0.8);
       this.x = Math.max(game.bounds.minX + 0.8, Math.min(game.bounds.maxX - 0.8, this.x));
       this.z = Math.max(game.bounds.minZ + 0.8, Math.min(game.bounds.maxZ - 0.8, this.z));
+      this.group.position.set(this.x, 0, this.z);
+      this.group.rotation.y = Math.atan2(this.chargeX, this.chargeZ);
+      this.wingL.rotation.z = Math.sin(t * 12) * 0.6;
+      this.wingR.rotation.z = -Math.sin(t * 12) * 0.6;
+      if (dist < 2.6 && game.state === 'playing') {
+        game.damagePlayer(this.enraged ? 30 : 25);
+        this.stopCharge();
+      } else if (this.chargeT <= 0) {
+        this.stopCharge();
+      }
+      return;
+    }
 
-      const hover = this.flyY + Math.sin(t * 2 + this.x) * 0.4;
-      this.group.position.set(this.x, hover, this.z);
+    // --- Golpe de tierra: se alza un instante y golpea el suelo (AoE) ---
+    if (this.slamState > 0) {
+      this.slamState -= dt;
+      const raise = Math.min(1, (0.6 - this.slamState) / 0.12);
+      this.group.position.set(this.x, raise * 0.6, this.z);
       this.group.rotation.y = Math.atan2(dx, dz);
-      this.wingL.rotation.z = Math.sin(t * 7) * 0.8;
-      this.wingR.rotation.z = -Math.sin(t * 7) * 0.8;
+      this.wingL.rotation.z = 0.6;
+      this.wingR.rotation.z = -0.6;
+      if (this.slamState <= 0) this.slamLand(game);
+      return;
+    }
 
-      if (dist < 2.6 && this.attackCd <= 0 && game.state === 'playing') {
-        this.attackCd = 1.2;
-        game.damagePlayer(20);
-        this.x -= nx * 0.8;
-        this.z -= nz * 0.8;
+    // --- Salto aplastante: salta a la posición del jugador y aterriza (AoE) ---
+    if (this.jumpState) {
+      if (this.jumpState === 'air') {
+        this.jumpT -= dt;
+        const jd = Math.hypot(this.jumpTargetX - this.x, this.jumpTargetZ - this.z);
+        if (jd > 0.4 && this.jumpT > 0) {
+          const jx = (this.jumpTargetX - this.x) / jd;
+          const jz = (this.jumpTargetZ - this.z) / jd;
+          const step = 13 * dt;
+          this.x += jx * step;
+          this.z += jz * step;
+        }
+        this.x = Math.max(game.bounds.minX + 0.8, Math.min(game.bounds.maxX - 0.8, this.x));
+        this.z = Math.max(game.bounds.minZ + 0.8, Math.min(game.bounds.maxZ - 0.8, this.z));
+        const arc = Math.sin((0.55 - this.jumpT) / 0.55 * Math.PI);
+        this.group.position.set(this.x, arc * 2.4, this.z);
+        this.group.rotation.y = Math.atan2(this.jumpTargetX - this.x, this.jumpTargetZ - this.z);
+        this.wingL.rotation.z = Math.sin(t * 9) * 0.4;
+        this.wingR.rotation.z = -Math.sin(t * 9) * 0.4;
+        if (this.jumpT <= 0) {
+          this.jumpState = null;
+          this.group.position.set(this.x, 0, this.z);
+          this.jumpLand(game);
+          this.jumpCd = this.enraged ? 6 + Math.random() * 2 : 7 + Math.random() * 4;
+        }
       }
-      if (this.flyTime >= 4 + Math.random() * 2) {
-        this.flying = false;
-        this.flyCd = 5 + Math.random() * 3;
-      }
-    } else {
-      // En tierra: camina hacia el jugador y golpea
-      this.flyCd -= dt;
-      if (dist > 1.8) {
-        const tx = this.x + nx * this.speed * dt;
-        const tz = this.z + nz * this.speed * dt;
-        this.slideMove(game, tx, tz, 0.8);
-        this.group.position.set(this.x, 0, this.z);
-      }
-      this.group.rotation.y = Math.atan2(dx, dz);
-      this.group.position.y = Math.sin(t * 4 + this.x) * 0.05;
-      this.wingL.rotation.z = 0.3 + Math.sin(t * 4) * 0.1;
-      this.wingR.rotation.z = -0.3 - Math.sin(t * 4) * 0.1;
+      return;
+    }
 
-      if (dist < 2.2 && this.attackCd <= 0 && game.state === 'playing') {
-        this.attackCd = 1.3;
-        game.damagePlayer(25);
+    // --- Comportamiento normal en tierra ---
+    if (dist > 1.8) {
+      const sx = -nz, sz = nx;
+      const sway = Math.sin(t * 1.5 + this.x);
+      const tx = this.x + (nx + sx * sway * 0.5) * this.speed * dt;
+      const tz = this.z + (nz + sz * sway * 0.5) * this.speed * dt;
+      this.slideMove(game, tx, tz, 0.8);
+      this.group.position.set(this.x, 0, this.z);
+    }
+    this.group.rotation.y = Math.atan2(dx, dz);
+    this.group.position.y = Math.sin(t * 4 + this.x) * 0.05;
+    this.wingL.rotation.z = 0.3 + Math.sin(t * 4) * 0.1;
+    this.wingR.rotation.z = -0.3 - Math.sin(t * 4) * 0.1;
+
+    if (dist < 2.2 && this.attackCd <= 0 && game.state === 'playing') {
+      this.attackCd = this.enraged ? 1.0 : 1.3;
+      game.damagePlayer(this.enraged ? 30 : 25);
+    }
+
+    if (game.state === 'playing') {
+      if (this.enraged && this.breathCd <= 0 && dist < 18) {
+        this.breathCd = 2.2;
+        game.ogreOrbs(this);
       }
-      if (this.flyCd <= 0 && dist > 5) {
-        this.flying = true;
-        this.flyTime = 0;
-        game.sfx.bossFly();
+      if (this.chargeCd <= 0 && dist > 7) {
+        this.startCharge(game);
+      } else if (this.jumpCd <= 0 && dist > 4 && dist < 11) {
+        this.startJump(game);
+      } else if (this.slamCd <= 0 && dist > 2.5 && dist < 7) {
+        this.startSlam(game);
       }
     }
+  }
+
+  startCharge(game) {
+    const { nx, nz } = this.dirTo(game);
+    this.charging = true;
+    this.chargeT = 1.0;
+    this.chargeX = nx;
+    this.chargeZ = nz;
+    this.chargeSpeed = this.enraged ? 11 : 9;
+    game.log('>>> ¡EMBESTIDA!', true);
+    game.sfx.bossRoar();
+  }
+
+  stopCharge() {
+    this.charging = false;
+    this.chargeCd = this.enraged ? 4 + Math.random() * 2 : 6 + Math.random() * 3;
+  }
+
+  startSlam(game) {
+    this.slamState = 0.6;
+    game.log('>>> ¡GOLPE DE TIERRA!', true);
+    game.sfx.bossRoar();
+  }
+
+  slamLand(game) {
+    this.slamCd = this.enraged ? 5 + Math.random() * 2 : 6 + Math.random() * 3;
+    this.group.position.set(this.x, 0, this.z);
+    game.shake = Math.min(1, game.shake + 0.8);
+    game.sfx.explosion();
+    game.burstAt(new THREE.Vector3(this.x, 1, this.z));
+    const { dist } = this.dirTo(game);
+    if (dist < 5.5 && game.state === 'playing') game.damagePlayer(this.enraged ? 28 : 20);
+  }
+
+  startJump(game) {
+    this.jumpState = 'air';
+    this.jumpT = 0.55;
+    this.jumpTargetX = game.player.x;
+    this.jumpTargetZ = game.player.z;
+    game.log('>>> ¡SALTO!', true);
+    game.sfx.bossRoar();
+  }
+
+  jumpLand(game) {
+    game.shake = Math.min(1, game.shake + 0.7);
+    game.sfx.explosion();
+    game.burstAt(new THREE.Vector3(this.x, 1, this.z));
+    const { dist } = this.dirTo(game);
+    if (dist < 4.5 && game.state === 'playing') game.damagePlayer(this.enraged ? 30 : 24);
+  }
+
+  // Modo enrage: más rápido y lanza orbes homing destructibles
+  triggerEnrage(game) {
+    if (this.enraged) return;
+    this.enraged = true;
+    this.speed *= 1.25;
+    game.log('>>> ¡EL OGRO ESTÁ ENRAGEADO! ¡CUIDADO CON LOS ORBES!', true);
+    game.sfx.bossRoar();
+    this.skinMat.color.set(0x8a1a10);
+    this.skinMat.emissive.set(0x5a0000);
+    this.skinMat.emissiveIntensity = 0.6;
+    this.eyeMat.color.set(0xff2200);
+    this.eyeMat.emissive.set(0xff2200);
+    this.eyeMat.emissiveIntensity = 4;
+    this.group.scale.setScalar(1.1);
   }
 
   tryDodge(rayOrigin, rayDir, game) {

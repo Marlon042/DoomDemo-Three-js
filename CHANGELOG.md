@@ -4,6 +4,26 @@ Todas las fechas están en formato local (GMT-6).
 
 ---
 
+## [2026-08-18 08:40] — Ogro (boss #1) rework: solo tierra, enrage con orbes destructibles
+
+### Cambiado
+- **El ogro ya no vuela**: eliminado todo el comportamiento aéreo; ahora se mueve siempre por tierra.
+
+### Añadido
+- **Modo enrage** (al bajar del 40% de vida): se enfurece (piel rojiza brillante, ojos rojos intensos, ~10% más grande, más rápido) y **dispara orbes homing destructibles** como el dragón (5 orbes, con seguimiento y picada).
+- **Embestida**: si estás lejos (>7), ruge y carga en línea recta muy rápido, dañando al contacto; queda recargando unos segundos.
+- **Golpe de tierra**: a media distancia se alza un instante y golpea el suelo — sacudida y daño en área (evitable alejándose).
+- **Salto aplastante**: salta a tu posición y aterriza causando daño en área con trayectoria parabólica visible (aviso `¡SALTO!`).
+- **Zigzag al acercarse** para no caminar en línea recta.
+- **Orbes destructibles**: puedes disparar a los orbes del ogro para destruirlos (también funcionan con el PRL-412); al romperse hacen una **pequeña explosión animada** y suenan un "pop". Los orbes del dragón no cambian.
+
+### Archivos modificados
+- `js/enemies.js` (`Boss`: quita vuelo, añade `triggerEnrage`, embestida, golpe de tierra, salto)
+- `js/game.js` (`ogreOrbs`, `destroyFireball`, `burstAt`, orbes como objetivo de disparo en `shoot`, flag `destructible` en `shootFireball`)
+- `js/sfx.js` (`orbPop`)
+
+---
+
 ## [2026-08-18 08:05] — PRL-412 con carga estilo RE4
 
 ### Añadido

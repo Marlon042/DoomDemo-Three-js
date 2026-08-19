@@ -383,6 +383,21 @@ export class Sfx {
     });
   }
 
+  // Orbe destruido: pop corto
+  orbPop() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    o.type = 'square';
+    o.frequency.setValueAtTime(700, t);
+    o.frequency.exponentialRampToValueAtTime(150, t + 0.1);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.22, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+    o.connect(g).connect(this.ctx.destination);
+    o.start(t); o.stop(t + 0.14);
+  }
+
   dragonRoar() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;

@@ -899,13 +899,13 @@ export class Game {
     }
   }
 
-  shootFireball(x, z, ang, y = 1.3, turn = 0) {
+  shootFireball(x, z, ang, y = 1.3, turn = 0, destructible = false) {
     const mesh = new THREE.Mesh(this.fireballGeo, this.fireballMat);
     mesh.position.set(x, y, z);
     const light = new THREE.PointLight(0xff5500, 2.2, 6);
     mesh.add(light);
     this.scene.add(mesh);
-    this.fireballs.push({ mesh, x, z, y, y0: y, turn, vx: Math.cos(ang) * 6, vz: Math.sin(ang) * 6, life: 5 });
+    this.fireballs.push({ mesh, x, z, y, y0: y, turn, destructible, vx: Math.cos(ang) * 6, vz: Math.sin(ang) * 6, life: 5 });
     this.sfx.fireball();
   }
 
@@ -929,6 +929,27 @@ export class Game {
       this.shootFireball(e.x, e.z, base + i * spread, y, turn);
     }
     this.sfx.dragonRoar();
+  }
+
+  // Orbes del ogro enrage: homing como el dragón, pero destructibles con disparos
+  ogreOrbs(e) {
+    const dx = this.player.x - e.x;
+    const dz = this.player.z - e.z;
+    const base = Math.atan2(dz, dx);
+    const n = 5;
+    const half = Math.floor(n / 2);
+    for (let i = -half; i <= half; i++) {
+      this.shootFireball(e.x, e.z, base + i * 0.18, 1.6, 5, true);
+    }
+  }
+
+  // Destruye un orbe con una pequeña explosión visual
+  destroyFireball(i) {
+    const fb = this.fireballs[i];
+    this.burstAt(fb.mesh.position);
+    this.scene.remove(fb.mesh);
+    this.fireballs.splice(i, 1);
+    this.sfx.orbPop();
   }
 
   updateFireballs(dt) {
@@ -1110,11 +1131,18 @@ export class Game {
     const enemyMeshes = this.enemies.filter(e => !e.dying).map(e => e.group);
     const wallHits = raycaster.intersectObjects(this.wallMeshes, false);
     const enemyHits = raycaster.intersectObjects(enemyMeshes, true);
+    const orbMeshes = this.fireballs.filter(fb => fb.destructible).map(fb => fb.mesh);
+    const orbHits = raycaster.intersectObjects(orbMeshes, false);
     const wallD = wallHits.length ? wallHits[0].distance : Infinity;
     const enemyD = enemyHits.length ? enemyHits[0].distance : Infinity;
+    const orbD = orbHits.length ? orbHits[0].distance : Infinity;
 
     let endPoint = this.camera.position.clone().add(raycaster.ray.direction.clone().multiplyScalar(30));
-    if (enemyD < wallD && enemyD < Infinity) {
+    if (orbD < wallD && orbD < enemyD && orbD < Infinity) {
+      endPoint.copy(orbHits[0].point);
+      const fb = this.fireballs.find(f => f.mesh === orbHits[0].object);
+      if (fb) this.destroyFireball(this.fireballs.indexOf(fb));
+    } else if (enemyD < wallD && enemyD < Infinity) {
       endPoint.copy(enemyHits[0].point);
       const enemy = this.enemies.find(e => e.group === enemyHits[0].object.parent || e.group === enemyHits[0].object);
       if (enemy) this.hitEnemy(enemy, w.damage);
@@ -1386,6 +1414,35 @@ export class Game {
       }
     }
     if (hitAny) this.shotsHit++;
+  }
+
+  // Pequeña explosión visual (sin daño) para orbes destruidos
+  burstAt(pos) {
+    const p = pos.clone();
+    const flash = new THREE.Mesh(this.explosionGeo, this.explosionMat.clone());
+    flash.position.copy(p);
+    flash.scale.setScalar(0.25);
+    this.scene.add(flash);
+    this.particles.push(flash);
+
+    const light = new THREE.PointLight(0xff8833, 5, 10, 2);
+    light.position.copy(p);
+    this.scene.add(light);
+    this.explosionLights.push({ mesh: light, t: 0 });
+
+    for (let i = 0; i < 12; i++) {
+      const m = new THREE.Mesh(this.particleGeo, this.particleMat.clone());
+      m.position.copy(p);
+      const a = Math.random() * Math.PI * 2;
+      const b = Math.random() * Math.PI - Math.PI / 2;
+      const sp = 2 + Math.random() * 4;
+      m.userData = {
+        vel: new THREE.Vector3(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)).multiplyScalar(sp),
+        life: 0.3 + Math.random() * 0.3,
+      };
+      this.scene.add(m);
+      this.particles.push(m);
+    }
   }
 
   updateParticles(dt) {
