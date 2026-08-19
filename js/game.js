@@ -636,6 +636,8 @@ export class Game {
     if (this.keys['KeyD'] || this.keys['ArrowRight']) dx += 1;
     this.moving = (dx !== 0 || dz !== 0);
 
+    const px0 = this.player.x;
+    const pz0 = this.player.z;
     const speed = (this.keys['ShiftLeft'] || this.keys['ShiftRight']) ? 9 : 6;
     if (dx !== 0 || dz !== 0) {
       const len = Math.hypot(dx, dz);
@@ -646,11 +648,14 @@ export class Game {
       if (!this.collides(px, this.player.z)) this.player.x = px;
       if (!this.collides(this.player.x, pz)) this.player.z = pz;
     }
+    this.player.vx = dt > 0 ? (this.player.x - px0) / dt : 0;
+    this.player.vz = dt > 0 ? (this.player.z - pz0) / dt : 0;
   }
 
-  collides(x, z, r = this.player.r) {
+  collides(x, z, r = this.player.r, h = 0) {
     if (x - r < this.bounds.minX || x + r > this.bounds.maxX || z - r < this.bounds.minZ || z + r > this.bounds.maxZ) return true;
     for (const w of this.walls) {
+      if (h > w.h) continue; // proyectil que vuela por encima de este muro
       if (x + r > w.minX && x - r < w.maxX && z + r > w.minZ && z - r < w.maxZ) return true;
     }
     return false;
@@ -852,13 +857,13 @@ export class Game {
     }
   }
 
-  shootFireball(x, z, ang) {
+  shootFireball(x, z, ang, y = 1.3, turn = 0) {
     const mesh = new THREE.Mesh(this.fireballGeo, this.fireballMat);
-    mesh.position.set(x, 1.3, z);
+    mesh.position.set(x, y, z);
     const light = new THREE.PointLight(0xff5500, 2.2, 6);
     mesh.add(light);
     this.scene.add(mesh);
-    this.fireballs.push({ mesh, x, z, vx: Math.cos(ang) * 6, vz: Math.sin(ang) * 6, life: 5 });
+    this.fireballs.push({ mesh, x, z, y, y0: y, turn, vx: Math.cos(ang) * 6, vz: Math.sin(ang) * 6, life: 5 });
     this.sfx.fireball();
   }
 
@@ -868,13 +873,18 @@ export class Game {
     this.shootFireball(e.x, e.z, Math.atan2(dz, dx));
   }
 
-  // Aliento de fuego del dragón: cono de bolas de fuego hacia el jugador
+  // Aliento de fuego del dragón: cono de bolas de fuego con seguimiento
   dragonBreath(e) {
     const dx = this.player.x - e.x;
     const dz = this.player.z - e.z;
     const base = Math.atan2(dz, dx);
-    for (let i = -2; i <= 2; i++) {
-      this.shootFireball(e.x, e.z, base + i * 0.16);
+    const y = e.flyY; // nacen desde el cuerpo del dragón (en vuelo)
+    const turn = e.enraged ? 6 : 4;
+    const n = e.enraged ? 7 : 5;
+    const spread = e.enraged ? 0.2 : 0.16;
+    const half = Math.floor(n / 2);
+    for (let i = -half; i <= half; i++) {
+      this.shootFireball(e.x, e.z, base + i * spread, y, turn);
     }
     this.sfx.dragonRoar();
   }
@@ -883,11 +893,35 @@ export class Game {
     for (let i = this.fireballs.length - 1; i >= 0; i--) {
       const fb = this.fireballs[i];
       fb.life -= dt;
+
+      // Orbes con seguimiento: giran hacia el jugador (con predicción) y descienden al acercarse
+      if (fb.turn > 0 && this.state === 'playing') {
+        const leadX = this.player.x + (this.player.vx || 0) * 0.3;
+        const leadZ = this.player.z + (this.player.vz || 0) * 0.3;
+        const dx = leadX - fb.x;
+        const dz = leadZ - fb.z;
+        const d = Math.hypot(dx, dz);
+        const sp = Math.hypot(fb.vx, fb.vz);
+        const targetSp = d < 6 ? 4.2 : 6;
+        const ns = sp + (targetSp - sp) * Math.min(1, dt * 2);
+        const ca = Math.atan2(fb.vz, fb.vx);
+        const ta = Math.atan2(dz, dx);
+        let da = ta - ca;
+        while (da > Math.PI) da -= Math.PI * 2;
+        while (da < -Math.PI) da += Math.PI * 2;
+        const na = ca + Math.max(-fb.turn * dt, Math.min(fb.turn * dt, da));
+        fb.vx = Math.cos(na) * ns;
+        fb.vz = Math.sin(na) * ns;
+        const targetY = d < 4 ? 1.5 : fb.y0;
+        fb.y += (targetY - fb.y) * Math.min(1, dt * 5);
+      }
+
       fb.x += fb.vx * dt;
       fb.z += fb.vz * dt;
-      fb.mesh.position.set(fb.x, 1.25 + Math.sin(this.clock.elapsedTime * 9) * 0.05, fb.z);
+      fb.mesh.position.set(fb.x, fb.y + Math.sin(this.clock.elapsedTime * 9) * 0.05, fb.z);
       fb.mesh.scale.setScalar(1 + Math.sin(this.clock.elapsedTime * 18) * 0.25);
-      const hitWall = fb.life <= 0 || this.collides(fb.x, fb.z, 0.12);
+      // Los orbes con seguimiento ignoran obstáculos (solo el borde los detiene): vuelan alto y se clavan en el jugador
+      const hitWall = fb.life <= 0 || this.collides(fb.x, fb.z, 0.12, fb.turn > 0 ? Infinity : fb.y);
       const d = Math.hypot(this.player.x - fb.x, this.player.z - fb.z);
       if (hitWall) {
         this.scene.remove(fb.mesh);

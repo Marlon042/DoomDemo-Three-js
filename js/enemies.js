@@ -792,6 +792,10 @@ export class Dragon extends Enemy {
     const hornMat = new THREE.MeshStandardMaterial({ color: 0xd8d0c0, roughness: 0.4 });
     const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffdd44, emissive: 0xff8800, emissiveIntensity: 2 });
     const wingMat = new THREE.MeshStandardMaterial({ color: 0x5a1414, roughness: 0.9 });
+    this.enraged = false;
+    this.scaleMat = scaleMat;
+    this.wingMat = wingMat;
+    this.eyeMat = eyeMat;
 
     // Cuerpo de dragón
     const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.0, 2.2), scaleMat);
@@ -864,6 +868,7 @@ export class Dragon extends Enemy {
   }
 
   onUpdate(dt, game) {
+    if (!this.enraged && this.health < this.maxHealth * 0.4) this.triggerEnrage(game);
     this.breathCd = Math.max(0, this.breathCd - dt);
     this.attackCd = Math.max(0, this.attackCd - dt);
     const { dx, dz, dist, nx, nz } = this.dirTo(game);
@@ -901,14 +906,31 @@ export class Dragon extends Enemy {
 
     if (this.breathCd <= 0 && dist < 20 && game.state === 'playing') {
       game.dragonBreath(this);
-      this.breathCd = 2.2;
+      this.breathCd = this.enraged ? 1.3 : 2.2;
     }
     if (dist < 3 && this.attackCd <= 0 && game.state === 'playing') {
-      this.attackCd = 1.4;
-      game.damagePlayer(22);
+      this.attackCd = this.enraged ? 1.0 : 1.4;
+      game.damagePlayer(this.enraged ? 30 : 22);
       this.x -= nx * 1.2;
       this.z -= nz * 1.2;
     }
+  }
+
+  // Modo enrage: al caer bajo cierto % de vida el dragón se enfurece
+  triggerEnrage(game) {
+    if (this.enraged) return;
+    this.enraged = true;
+    this.flySpeed *= 1.35;
+    game.log('>>> ¡EL DRAGÓN ESTÁ ENRAGEADO! MÁS RÁPIDO Y PELIGROSO', true);
+    game.sfx.dragonRoar();
+    this.scaleMat.color.set(0xff4a20);
+    this.scaleMat.emissive.set(0x8a0a00);
+    this.scaleMat.emissiveIntensity = 0.7;
+    this.wingMat.color.set(0xd02014);
+    this.wingMat.emissive.set(0x5a0a00);
+    this.wingMat.emissiveIntensity = 0.5;
+    this.eyeMat.emissiveIntensity = 4;
+    this.group.scale.setScalar(1.12);
   }
 
   tryDodge(rayOrigin, rayDir, game) {

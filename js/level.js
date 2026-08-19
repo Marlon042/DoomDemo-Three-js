@@ -148,7 +148,7 @@ export function buildLevel(scene, def) {
         m.receiveShadow = true;
         scene.add(m);
         wallMeshes.push(m);
-        walls.push({ minX: wx - 1, maxX: wx + 1, minZ: wz - 1, maxZ: wz + 1 });
+        walls.push({ minX: wx - 1, maxX: wx + 1, minZ: wz - 1, maxZ: wz + 1, h: WALL_H });
       } else if (c === 'b' || c === 'B' || c === 'C' || c === 'S' || c === 'R') {
         const ob = buildObstacle(wx, wz, OBSTACLES[c], wallMat, darkMat);
         for (const m of ob.meshes) scene.add(m);
@@ -316,6 +316,6 @@ function buildObstacle(wx, wz, def, wallMat, darkMat) {
   const halfD = (def.d * TILE) / 2;
   return {
     meshes,
-    aabb: { minX: cx - halfW, maxX: cx + halfW, minZ: cz - halfD, maxZ: cz + halfD },
+    aabb: { minX: cx - halfW, maxX: cx + halfW, minZ: cz - halfD, maxZ: cz + halfD, h: def.h },
   };
 }

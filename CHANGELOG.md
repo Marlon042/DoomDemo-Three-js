@@ -4,6 +4,40 @@ Todas las fechas están en formato local (GMT-6).
 
 ---
 
+## [2026-08-18 07:10] — Orbes del dragón con seguimiento y modo enrage
+
+### Añadido
+- **Orbes con seguimiento (homing)**: las bolas de fuego del dragón ahora giran hacia el jugador con predicción de movimiento (usan la velocidad del jugador para apuntar), frenan al acercarse y se **clavan en picada** (descienden a ~1.5 de altura) para impactar de verdad.
+- **Modo enrage del dragón**: al bajar del 40% de vida el dragón se enfurece de forma permanente:
+  - Vuela más rápido (×1.35) y ataca más seguido (aliento cada 1.3 s, mordisco cada 1 s con 30 de daño).
+  - El aliento lanza **7 orbes** (antes 5) en cono más ancho y con **mayor giro de seguimiento**.
+  - Apariencia: escamas rojo brillante con resplandor, ojos más intensos y cuerpo ~12% más grande.
+  - Aviso en pantalla y rugido de jefe.
+
+### Modificado
+- Los orbes con seguimiento ignoran los obstáculos (solo el borde de la arena los detiene) para garantizar que lleguen al jugador; los orbes normales siguen bloqueándose con los muros.
+- `updatePlayer` registra la velocidad del jugador (`player.vx/vz`) para el apuntado con predicción.
+
+### Archivos modificados
+- `js/enemies.js` (`Dragon.triggerEnrage`, materiales guardados, onUpdate)
+- `js/game.js` (`updateFireballs`, `dragonBreath`, `shootFireball`, `updatePlayer`)
+
+---
+
+## [2026-08-18 06:50] — Orbes del dragón: salen de su cuerpo y cruzan los obstáculos
+
+### Corregido
+- Las bolas de fuego del dragón (jefe nivel 2) ahora **nacen desde el cuerpo del dragón** (~6.5 de altura) en vez de aparecer a 1.3 del suelo.
+- **Dejan de chocar con los obstáculos del mapa**: la colisión de proyectiles ahora considera la altura. Los orbes vuelan por encima de ruinas, bloques, losas, montículos y hasta de las columnas altas (5.6), por lo que llegan a dañar al jugador aunque haya obstáculos en el camino. Solo los muros de borde (8 de alto) los detienen.
+- `collides(x, z, r, h)` acepta altura opcional: un proyectil por encima de la altura de un muro lo sobrevuela. Los muros de borde y los obstáculos guardan su altura (`h`).
+- Efecto colateral positivo: las bolas de los demonios de fuego (altura 1.3) ya no quedan bloqueadas por los escombros bajos.
+
+### Archivos modificados
+- `js/game.js` (`collides`, `shootFireball`, `dragonBreath`, `updateFireballs`)
+- `js/level.js` (muros con `h`: borde `WALL_H`, obstáculos con su altura)
+
+---
+
 ## [2026-08-18 06:30] — Dragón (jefe nivel 2) desatascado
 
 ### Corregido
