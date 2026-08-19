@@ -13,6 +13,7 @@
   <div class="scanlines"></div>
   <div class="vignette"></div>
   <div class="crt-flicker"></div>
+  <div class="crt-glitch"></div>
   <div class="bezel"></div>
 
   <!-- HUD -->
@@ -28,13 +29,30 @@
     <div id="sysstats">
       FPS <b id="stFps">0</b> · MS <b id="stMs">0.0</b> · X <b id="stX">0.0</b> Z <b id="stZ">0.0</b> · RAM <b id="stRam">0</b>MB · T <b id="stTime">00:00</b>
     </div>
+    <pre id="radar"></pre>
     <div id="log"></div>
+    <div id="faceWrap">
+      <div class="face-label">ESTADO</div>
+      <canvas id="face" width="64" height="64"></canvas>
+    </div>
     <div id="bossbar" class="hidden">
       <div id="bosslabel" class="boss-label">OGRO DEMONIO</div>
       <div id="bossbar-track"><div id="bossfill"></div></div>
     </div>
     <div id="damage"></div>
-    <div id="hint">CLIC DISPARAR · WASD MOVER · RUEDA ARMA · ESC PAUSA</div>
+    <div id="hint">CLIC DISPARAR · WASD MOVER · RUEDA ARMA · ESC PAUSA · ` CONSOLA</div>
+  </div>
+
+  <!-- Alerta de boss -->
+  <div id="bossAlert" class="hidden">
+    <div class="boss-alert-text">!!! BOSS DETECTADO !!!</div>
+    <div id="bossAlertName" class="boss-alert-name"></div>
+  </div>
+
+  <!-- Consola interactiva -->
+  <div id="console" class="hidden">
+    <div id="consoleOut"></div>
+    <div class="console-line"><span class="console-prompt">DOOM&gt;</span><input id="consoleCmd" type="text" autocomplete="off" spellcheck="false"></div>
   </div>
 
   <!-- Arranque (boot) -->
@@ -68,6 +86,7 @@
     <div class="panel">
       <h2 id="endTitle" class="panel-title">HAS GANADO</h2>
       <p id="endStats" class="menu-text"></p>
+      <pre id="debrief" class="debrief hidden"></pre>
       <button id="btnAgain" class="btn primary">JUGAR DE NUEVO</button>
       <button id="btnMenu2" class="btn">MENÚ PRINCIPAL</button>
     </div>

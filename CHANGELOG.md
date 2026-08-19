@@ -4,6 +4,38 @@ Todas las fechas están en formato local (GMT-6).
 
 ---
 
+## [2026-08-18 03:40] — Mejoras de interfaz: consola, debriefing, alerta, radar y CRT
+
+### Añadido
+- **Consola interactiva** (tecla `~` o `` ` ``):
+  - Abre una consola de terminal en la esquina inferior con prompt `DOOM>` e historial.
+  - Comandos: `help`, `version`, `god` (inmortalidad), `hp <0-100>`, `weapon <0-2 o nombre>`, `level`, `coords`, `killall`, `boss` y `cls`.
+  - Al abrirla pausa el juego y libera el puntero; se reanuda al cerrarla.
+- **Debriefing final (informe de misión)**: al ganar, la pantalla de fin muestra un informe tipo terminal con:
+  - Tiempo total, demonios eliminados, muertes por arma.
+  - Disparos, aciertos y precisión.
+  - Daño infligido/recibido y racha de muertes máxima.
+- **Alerta de boss a pantalla completa**: banner rojo parpadeante `!!! BOSS DETECTADO !!!` con el nombre del jefe y sacudida de cámara al aparecer cada boss.
+- **Boot por nivel**: al pasar al nivel 2 se muestra una mini-secuencia DOS (`CARGA DE NIVEL 2: RUINAS AL AMANECER...`).
+- **Cara clásica de DOOM**: carita pixelada en el HUD (panel `ESTADO`, esquina superior izquierda) que refleja la salud (sonrisa >50%, seria 25-50%, ensangrentada y con ojos X <25%) y parpadea en rojo al recibir daño.
+- **Mini-radar ASCII**: recuadro en la esquina superior derecha con `@` (jugador), `E` (enemigos), `!` (boss) y `?` (botiquines), actualizado en tiempo real.
+- **Sonidos de UI**: beeps al pulsar botones y blips cortos en cada línea del log de eventos.
+- **Efectos CRT extra**:
+  - **Glitch aleatorio**: distorsión horizontal ocasional que cruza la pantalla.
+  - **Aberración cromática**: desdoblamiento rojo/azul sutil en los títulos.
+
+### Modificado
+- `js/game.js`: sistema de consola, estadísticas de combate (disparos, aciertos, daño, muertes por arma, racha), alerta de boss, boot por nivel, dibujo de la cara y radar.
+- `js/enemies.js`: registro de muertes por arma y racha de muertes.
+- `js/main.js`: generador de glitch CRT aleatorio.
+- `index.html`: consola, alerta de boss, radar, cara y panel de debriefing.
+- `style.css`: estilos de los nuevos elementos y aberración cromática.
+
+### Archivos modificados
+- `js/game.js`, `js/enemies.js`, `js/sfx.js`, `js/main.js`, `index.html`, `style.css`
+
+---
+
 ## [2026-08-18 03:10] — Interfaz retro CRT estilo terminal roja
 
 ### Añadido

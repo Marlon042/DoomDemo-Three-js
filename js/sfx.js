@@ -144,6 +144,33 @@ export class Sfx {
     o.start(t); o.stop(t + 0.08);
   }
 
+  uiBeep() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    o.type = 'square';
+    o.frequency.setValueAtTime(950, t);
+    o.frequency.exponentialRampToValueAtTime(480, t + 0.05);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.08, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+    o.connect(g).connect(this.ctx.destination);
+    o.start(t); o.stop(t + 0.07);
+  }
+
+  logBlip() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(1450, t);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.04, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
+    o.connect(g).connect(this.ctx.destination);
+    o.start(t); o.stop(t + 0.04);
+  }
+
   fireball() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;

@@ -60,6 +60,24 @@ export class Game {
     this.timePlayed = 0;
     this.frameCount = 0;
     this.logEl = document.getElementById('log');
+    this.godMode = false;
+    this.consoleOpen = false;
+    this.pausedForConsole = false;
+    this.shotsFired = 0;
+    this.shotsHit = 0;
+    this.damageDealt = 0;
+    this.damageTaken = 0;
+    this.killsByWeapon = [0, 0, 0];
+    this.lastDamageWeapon = 0;
+    this.killStreak = 0;
+    this.maxKillStreak = 0;
+    this.faceFlashT = 0;
+    this.faceEl = document.getElementById('face');
+    this.faceCtx = this.faceEl.getContext('2d');
+    this.radarEl = document.getElementById('radar');
+    this.consoleEl = document.getElementById('console');
+    this.consoleOutEl = document.getElementById('consoleOut');
+    this.consoleInput = document.getElementById('consoleCmd');
 
     this.walls = [];
     this.wallMeshes = [];
@@ -222,6 +240,15 @@ export class Game {
       this.kills = 0;
       this.currentWeapon = 0;
       this.weapons.forEach((w, idx) => { w.group.visible = idx === 0; });
+      this.godMode = false;
+      this.timePlayed = 0;
+      this.shotsFired = 0;
+      this.shotsHit = 0;
+      this.damageDealt = 0;
+      this.damageTaken = 0;
+      this.killsByWeapon = [0, 0, 0];
+      this.killStreak = 0;
+      this.maxKillStreak = 0;
     }
     this.shootCd = 0;
     this.shake = 0;
@@ -249,9 +276,38 @@ export class Game {
       this.loadLevel(this.levelIndex + 1);
       this.prepareLevel(false);
       this.log('>>> NIVEL ' + (this.levelIndex + 1) + ' CARGADO: ' + this.levelName, true);
+      this.levelBoot();
     } else {
       this.gameOver(true);
     }
+  }
+
+  levelBoot() {
+    const boot = document.getElementById('boot');
+    const bootText = document.getElementById('bootText');
+    const lines = [
+      'DOOM.EXE v2.0 — CARGA DE NIVEL ' + (this.levelIndex + 1),
+      'NIVEL: ' + this.levelName,
+      'DETECTANDO ENEMIGOS... [OK]',
+      'LISTO. C:\\DOOM>',
+    ];
+    boot.style.display = 'flex';
+    boot.classList.remove('done');
+    bootText.textContent = '';
+    let i = 0;
+    const type = () => {
+      if (i >= lines.length) {
+        setTimeout(() => {
+          boot.classList.add('done');
+          setTimeout(() => { boot.style.display = 'none'; }, 650);
+        }, 350);
+        return;
+      }
+      bootText.textContent += lines[i] + '\n';
+      i++;
+      setTimeout(type, 70);
+    };
+    setTimeout(type, 40);
   }
 
   /* ----------------------------- Eventos ----------------------------- */
@@ -264,20 +320,30 @@ export class Game {
     document.getElementById('btnMenu2').addEventListener('click', () => this.toMenu());
 
     document.addEventListener('keydown', e => {
+      if (e.code === 'Backquote') {
+        e.preventDefault();
+        this.toggleConsole();
+        return;
+      }
+      if (this.consoleOpen) {
+        if (e.code === 'Enter') { e.preventDefault(); this.runConsoleCommand(); }
+        else if (e.code === 'Escape') { this.toggleConsole(); }
+        return;
+      }
       this.keys[e.code] = true;
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     });
     document.addEventListener('keyup', e => { this.keys[e.code] = false; });
 
     document.addEventListener('mousemove', e => {
-      if (this.state !== 'playing') return;
+      if (this.state !== 'playing' || this.consoleOpen) return;
       this.yaw -= e.movementX * 0.0022;
       this.pitch -= e.movementY * 0.0022;
       this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch));
     });
 
     document.addEventListener('mousedown', e => {
-      if (this.state !== 'playing' || e.button !== 0) return;
+      if (this.state !== 'playing' || this.consoleOpen || e.button !== 0) return;
       this.firing = true;
       if (!this.weapons[this.currentWeapon].auto) this.shoot();
     });
@@ -287,14 +353,14 @@ export class Game {
     });
 
     document.addEventListener('wheel', e => {
-      if (this.state !== 'playing') return;
+      if (this.state !== 'playing' || this.consoleOpen) return;
       const dir = e.deltaY > 0 ? 1 : -1;
       this.switchWeapon((this.currentWeapon + dir + this.weapons.length) % this.weapons.length);
     });
 
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === this.renderer.domElement;
-      if (!locked && this.state === 'playing') {
+      if (!locked && this.state === 'playing' && !this.consoleOpen) {
         this.state = 'paused';
         this.firing = false;
         document.getElementById('pause').classList.remove('hidden');
@@ -303,6 +369,7 @@ export class Game {
 
     document.addEventListener('contextmenu', e => e.preventDefault());
     window.addEventListener('resize', () => this.onResize());
+    document.querySelectorAll('.btn').forEach(b => b.addEventListener('click', () => this.sfx.uiBeep()));
   }
 
   startGame() {
@@ -360,7 +427,7 @@ export class Game {
     requestAnimationFrame(() => this.animate());
     const dt = Math.min(this.clock.getDelta(), 0.05);
 
-    if (this.state === 'playing') {
+    if (this.state === 'playing' && !this.consoleOpen) {
       this.timePlayed += dt;
       this.updatePlayer(dt);
       this.updateEnemies(dt);
@@ -375,6 +442,9 @@ export class Game {
       this.updateSysStats(dt);
     }
     this.updateParticles(dt);
+
+    if (this.faceFlashT > 0) this.faceFlashT = Math.max(0, this.faceFlashT - dt);
+    this.drawFace();
 
     const camX = this.player.x;
     const camZ = this.player.z;
@@ -411,6 +481,7 @@ export class Game {
     line.textContent = '> ' + msg;
     this.logEl.prepend(line);
     while (this.logEl.children.length > 7) this.logEl.removeChild(this.logEl.lastChild);
+    if (this.state === 'playing') this.sfx.logBlip();
   }
 
   updateSysStats(dt) {
@@ -427,6 +498,81 @@ export class Game {
     const mm = String(Math.floor(secs / 60)).padStart(2, '0');
     const ss = String(secs % 60).padStart(2, '0');
     document.getElementById('stTime').textContent = mm + ':' + ss;
+    this.updateRadar();
+  }
+
+  /* --------------------------- Radar ASCII --------------------------- */
+  updateRadar() {
+    const COLS = 17, ROWS = 11;
+    const b = this.bounds;
+    const grid = [];
+    for (let i = 0; i < ROWS; i++) grid.push(new Array(COLS).fill('.'));
+    const cx = v => Math.min(COLS - 1, Math.max(0, Math.round(((v - b.minX) / (b.maxX - b.minX)) * (COLS - 1))));
+    const cz = v => Math.min(ROWS - 1, Math.max(0, Math.round(((v - b.minZ) / (b.maxZ - b.minZ)) * (ROWS - 1))));
+    grid[cz(this.player.z)][cx(this.player.x)] = '@';
+    for (const e of this.enemies) {
+      if (e.dying) continue;
+      const x = cx(e.group.position.x);
+      const z = cz(e.group.position.z);
+      if (grid[z][x] === '.') grid[z][x] = e.isBoss ? '!' : 'E';
+    }
+    for (const p of this.pickups) {
+      const x = cx(p.x);
+      const z = cz(p.z);
+      if (grid[z][x] === '.') grid[z][x] = '?';
+    }
+    const top = '+-' + '-'.repeat(COLS) + '-+';
+    this.radarEl.textContent = top + '\n|' + grid.map(r => r.join('')).join('|\n|') + '|\n' + top;
+  }
+
+  /* --------------------------- Cara clásica DOOM --------------------------- */
+  drawFace() {
+    const c = this.faceCtx;
+    c.clearRect(0, 0, 64, 64);
+    const hurt = this.faceFlashT > 0;
+    const hp = this.health;
+    let state = hp > 50 ? 0 : hp > 25 ? 1 : 2;
+    if (hurt) state = 3;
+
+    // Cabeza (más clara para que resalte sobre el fondo)
+    c.fillStyle = state === 2 ? '#9a3a22' : '#c06040';
+    c.fillRect(11, 8, 42, 40);
+
+    // Ojos
+    if (state === 0 || state === 1) {
+      c.fillStyle = '#200505';
+      const w = state === 0 ? 8 : 6;
+      c.fillRect(19, 18, w, 10);
+      c.fillRect(37, 18, w, 10);
+    } else {
+      c.strokeStyle = '#ff3020';
+      c.lineWidth = 4;
+      const pairs = [[19, 18, 27, 28], [27, 18, 19, 28], [37, 18, 45, 28], [45, 18, 37, 28]];
+      for (const [x1, y1, x2, y2] of pairs) {
+        c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+      }
+    }
+
+    // Boca
+    c.strokeStyle = '#2a0a05';
+    c.lineWidth = 4;
+    if (state === 0) {
+      c.beginPath(); c.moveTo(19, 40); c.quadraticCurveTo(32, 49, 45, 40); c.stroke();
+    } else {
+      c.beginPath(); c.moveTo(19, 45); c.quadraticCurveTo(32, 37, 45, 45); c.stroke();
+    }
+
+    // Sangre
+    if (state >= 1) {
+      c.fillStyle = '#ff3020';
+      c.fillRect(13, 28, 7, 8);
+      c.fillRect(44, 27, 7, 10);
+    }
+    if (state >= 2) {
+      c.fillRect(27, 10, 10, 5);
+      c.fillRect(11, 44, 8, 4);
+      c.fillRect(45, 42, 8, 4);
+    }
   }
 
   updatePlayer(dt) {
@@ -459,7 +605,11 @@ export class Game {
 
   damagePlayer(amount) {
     if (this.state !== 'playing') return;
+    if (this.godMode) return;
     this.health -= amount;
+    this.damageTaken += amount;
+    this.killStreak = 0;
+    this.faceFlashT = 0.3;
     this.shake = 0.6;
     this.sfx.hurt();
     this.log('-' + amount + ' VIDA', true);
@@ -470,6 +620,113 @@ export class Game {
     if (this.health <= 0) this.gameOver(false);
   }
 
+  /* --------------------------- Consola interactiva --------------------------- */
+  toggleConsole() {
+    if (this.consoleOpen) {
+      this.consoleOpen = false;
+      this.consoleEl.classList.add('hidden');
+      this.consoleInput.blur();
+      if (this.pausedForConsole) {
+        this.pausedForConsole = false;
+        if (this.state === 'playing') this.requestLock();
+      }
+    } else {
+      this.consoleOpen = true;
+      this.consoleOutEl.innerHTML = '';
+      this.consoleOut('CONSOLA DEL INFIERNO — ESCRIBE HELP PARA VER COMANDOS');
+      this.consoleEl.classList.remove('hidden');
+      this.consoleInput.focus();
+      if (this.state === 'playing') {
+        this.pausedForConsole = true;
+        document.exitPointerLock();
+      }
+    }
+  }
+
+  consoleOut(text, warn) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    if (warn) div.className = 'warn';
+    this.consoleOutEl.appendChild(div);
+    this.consoleOutEl.scrollTop = this.consoleOutEl.scrollHeight;
+  }
+
+  runConsoleCommand() {
+    const raw = this.consoleInput.value.trim();
+    this.consoleInput.value = '';
+    if (!raw) return;
+    this.consoleOut('DOOM> ' + raw);
+    this.execCommand(raw);
+  }
+
+  execCommand(raw) {
+    const parts = raw.toLowerCase().split(/\s+/);
+    const cmd = parts[0];
+    const arg = parts[1];
+
+    switch (cmd) {
+      case 'help':
+        this.consoleOut('COMANDOS: help · version · god · hp <0-100> · weapon <0-2 o nombre> · level · coords · killall · boss · cls');
+        break;
+      case 'version':
+        this.consoleOut('DOOM.EXE v2.0 — TERMINAL DEL INFIERNO');
+        break;
+      case 'god':
+        this.godMode = !this.godMode;
+        this.consoleOut(this.godMode ? 'MODO INMORTAL ACTIVADO' : 'MODO INMORTAL DESACTIVADO', !this.godMode);
+        break;
+      case 'hp': {
+        const v = parseInt(arg, 10);
+        if (!isNaN(v)) {
+          this.health = Math.max(0, Math.min(100, v));
+          this.updateHUD();
+          this.consoleOut('VIDA: ' + this.health);
+        } else {
+          this.consoleOut('USO: hp <0-100>', true);
+        }
+        break;
+      }
+      case 'weapon': {
+        let idx = parseInt(arg, 10);
+        if (isNaN(idx)) {
+          idx = this.weapons.findIndex(w => w.name.toLowerCase() === raw.slice(7).trim().toLowerCase());
+        }
+        if (idx >= 0 && idx < this.weapons.length) {
+          this.switchWeapon(idx);
+          this.consoleOut('ARMA: ' + this.weapons[idx].name);
+        } else {
+          this.consoleOut('USO: weapon <0-2 o nombre>', true);
+        }
+        break;
+      }
+      case 'level':
+        this.consoleOut('NIVEL ' + (this.levelIndex + 1) + ': ' + this.levelName + ' · ENEMIGOS: ' + this.enemies.filter(e => !e.dying).length);
+        break;
+      case 'coords':
+        this.consoleOut('X=' + this.player.x.toFixed(1) + ' · Z=' + this.player.z.toFixed(1));
+        break;
+      case 'killall': {
+        let n = 0;
+        for (const e of this.enemies.slice()) {
+          if (!e.isBoss && !e.dying) { e.takeDamage(99999, this); n++; }
+        }
+        this.consoleOut(n + ' ENEMIGOS ELIMINADOS');
+        break;
+      }
+      case 'boss':
+        if (this.boss) this.consoleOut('EL BOSS YA ESTA ACTIVO');
+        else if (this.state === 'playing') this.spawnBoss();
+        else this.consoleOut('INICIA LA PARTIDA PRIMERO', true);
+        break;
+      case 'cls':
+        this.consoleOutEl.innerHTML = '';
+        this.logEl.innerHTML = '';
+        break;
+      default:
+        this.consoleOut('COMANDO NO RECONOCIDO: ' + raw + ' — ESCRIBE HELP', true);
+    }
+  }
+
   /* ----------------------------- Enemigos ----------------------------- */
   spawnBoss() {
     if (this.boss) return;
@@ -478,9 +735,22 @@ export class Game {
     this.enemies.push(e);
     this.boss = e;
     this.sfx.bossRoar();
+    this.showBossAlert();
     this.log('>>> BOSS DETECTADO: ' + this.bossName, true);
     this.updateHUD();
     this.updateBossBar();
+  }
+
+  showBossAlert() {
+    const el = document.getElementById('bossAlert');
+    document.getElementById('bossAlertName').textContent = this.bossName;
+    el.classList.remove('hidden');
+    el.classList.remove('active');
+    void el.offsetWidth; // reinicia la animación
+    el.classList.add('active');
+    this.shake = Math.min(1, this.shake + 0.5);
+    setTimeout(() => el.classList.remove('active'), 2100);
+    setTimeout(() => el.classList.add('hidden'), 2600);
   }
 
   updateBossBar() {
@@ -657,6 +927,8 @@ export class Game {
     const w = this.weapons[this.currentWeapon];
     if (this.shootCd > 0) return;
     this.shootCd = w.fireRate;
+    this.shotsFired++;
+    this.lastDamageWeapon = this.currentWeapon;
     this.sfx.shoot();
     this.recoil = Math.min(1, this.recoil + w.recoil);
 
@@ -704,6 +976,8 @@ export class Game {
   }
 
   hitEnemy(enemy, damage) {
+    this.shotsHit++;
+    this.damageDealt += damage;
     enemy.takeDamage(damage, this);
   }
 
@@ -779,14 +1053,19 @@ export class Game {
 
     // Daño en área
     const RADIUS = 4.5;
+    this.lastDamageWeapon = 2;
+    let hitAny = false;
     for (const e of this.enemies) {
       if (e.dying) continue;
       const d = Math.hypot(e.group.position.x - p.x, e.group.position.z - p.z);
       if (d < RADIUS) {
         const dmg = Math.max(15, Math.round(this.weapons[2].damage * (1 - d / RADIUS)));
+        hitAny = true;
+        this.damageDealt += dmg;
         e.takeDamage(dmg, this);
       }
     }
+    if (hitAny) this.shotsHit++;
   }
 
   updateParticles(dt) {
@@ -874,6 +1153,29 @@ export class Game {
     document.getElementById('endStats').textContent = win
       ? `${this.kills} demonios eliminados en total · Vida restante: ${Math.max(0, Math.round(this.health))}`
       : `${this.kills} de ${this.totalEnemies} demonios eliminados · Vida restante: ${Math.max(0, Math.round(this.health))}`;
+
+    // Informe de misión (debriefing)
+    const debrief = document.getElementById('debrief');
+    if (win) {
+      const pct = this.shotsFired > 0 ? Math.round(this.shotsHit / this.shotsFired * 100) : 0;
+      const secs = Math.floor(this.timePlayed);
+      const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+      const ss = String(secs % 60).padStart(2, '0');
+      const byWeapon = this.weapons.map((w, i) => w.name + '=' + (this.killsByWeapon[i] || 0)).join('  ');
+      debrief.textContent = [
+        'INFORME DE MISION',
+        '-----------------',
+        'TIEMPO: ' + mm + ':' + ss,
+        'DEMONIOS ELIMINADOS: ' + this.kills,
+        'POR ARMA: ' + byWeapon,
+        'DISPAROS: ' + this.shotsFired + ' · ACIERTOS: ' + this.shotsHit + ' · PRECISION: ' + pct + '%',
+        'DANO INFLIGIDO: ' + this.damageDealt + ' · RECIBIDO: ' + this.damageTaken,
+        'RACHA MAXIMA: ' + this.maxKillStreak,
+      ].join('\n');
+      debrief.classList.remove('hidden');
+    } else {
+      debrief.classList.add('hidden');
+    }
     document.getElementById('end').classList.remove('hidden');
   }
 }

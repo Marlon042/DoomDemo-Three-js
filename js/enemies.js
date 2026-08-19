@@ -69,6 +69,9 @@ export class Enemy {
       this.dying = true;
       this.dieT = 0;
       game.kills++;
+      game.killStreak++;
+      game.maxKillStreak = Math.max(game.maxKillStreak, game.killStreak);
+      if (game.killsByWeapon[game.lastDamageWeapon] !== undefined) game.killsByWeapon[game.lastDamageWeapon]++;
       game.sfx.die();
       game.log(ENEMY_LABELS[this.type] + ' ELIMINADO');
       game.updateHUD();

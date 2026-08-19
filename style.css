@@ -66,6 +66,28 @@ html, body {
   box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.85), inset 0 0 14px rgba(255, 40, 20, 0.22);
 }
 
+.crt-glitch {
+  position: fixed;
+  inset: 0;
+  z-index: 64;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.crt-glitch.on {
+  opacity: 1;
+  background: repeating-linear-gradient(0deg, rgba(255, 40, 20, 0.05) 0px, rgba(255, 40, 20, 0.05) 3px, transparent 3px, transparent 22px);
+  animation: glitch-shift 0.12s linear infinite;
+}
+
+@keyframes glitch-shift {
+  0% { transform: translateX(0) translateY(2px); }
+  25% { transform: translateX(-6px) translateY(-1px); }
+  50% { transform: translateX(5px) translateY(3px); }
+  75% { transform: translateX(-3px) translateY(-2px); }
+  100% { transform: translateX(0); }
+}
+
 /* ---------- Overlays ---------- */
 .overlay {
   position: fixed;
@@ -113,7 +135,7 @@ html, body {
   font-weight: 700;
   letter-spacing: 4px;
   color: #ff3020;
-  text-shadow: 0 0 20px rgba(255, 40, 20, 0.9), 4px 4px 0 #3a0505;
+  text-shadow: -2px 0 0 rgba(255, 0, 60, 0.45), 2px 0 0 rgba(0, 200, 255, 0.3), 0 0 20px rgba(255, 40, 20, 0.9), 4px 4px 0 #3a0505;
   line-height: 1;
   text-align: center;
 }
@@ -148,7 +170,7 @@ html, body {
   font-size: 40px;
   letter-spacing: 8px;
   color: #ff3020;
-  text-shadow: 0 0 14px rgba(255, 40, 20, 0.8);
+  text-shadow: -1px 0 0 rgba(255, 0, 60, 0.4), 1px 0 0 rgba(0, 200, 255, 0.28), 0 0 14px rgba(255, 40, 20, 0.8);
   margin-bottom: 16px;
   text-align: center;
 }
@@ -345,4 +367,147 @@ html, body {
   font-size: 12px;
   color: #5a1510;
   letter-spacing: 1px;
+}
+
+/* ---------- Radar ASCII ---------- */
+#radar {
+  position: absolute;
+  top: 66px;
+  right: 16px;
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.15;
+  color: #cc3a2a;
+  text-shadow: 0 0 4px rgba(255, 40, 20, 0.5);
+  letter-spacing: 0;
+}
+
+/* ---------- Cara clásica DOOM ---------- */
+#faceWrap {
+  position: absolute;
+  left: 16px;
+  top: 68px;
+  text-align: center;
+  border: 1px solid #7a1010;
+  background: rgba(10, 2, 2, 0.88);
+  box-shadow: 0 0 16px rgba(200, 30, 20, 0.45), inset 0 0 12px rgba(0, 0, 0, 0.8);
+  padding: 6px 8px;
+}
+
+.face-label {
+  font-size: 10px;
+  letter-spacing: 3px;
+  color: #7a1a10;
+  margin-bottom: 4px;
+}
+
+#face {
+  display: block;
+  width: 64px;
+  height: 64px;
+  image-rendering: pixelated;
+  background: #2a0a06;
+}
+
+/* ---------- Alerta de boss ---------- */
+#bossAlert {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.boss-alert-text {
+  font-size: 54px;
+  font-weight: 900;
+  letter-spacing: 6px;
+  color: #ff3020;
+  text-shadow: -3px 0 0 rgba(255, 0, 60, 0.5), 3px 0 0 rgba(0, 200, 255, 0.3), 0 0 30px rgba(255, 30, 20, 0.9);
+}
+
+.boss-alert-name {
+  font-size: 26px;
+  letter-spacing: 8px;
+  color: #ffaa55;
+  text-shadow: 0 0 18px rgba(255, 120, 40, 0.9);
+  margin-top: 12px;
+}
+
+#bossAlert:not(.hidden) {
+  animation: alert-pulse 0.5s steps(2) 4;
+}
+
+@keyframes alert-pulse {
+  0% { opacity: 1; }
+  50% { opacity: 0.15; }
+  100% { opacity: 1; }
+}
+
+/* ---------- Consola interactiva ---------- */
+#console {
+  position: fixed;
+  left: 14px;
+  bottom: 64px;
+  width: 480px;
+  max-width: calc(100vw - 28px);
+  z-index: 30;
+  border: 1px solid #7a1010;
+  background: rgba(6, 1, 1, 0.95);
+  box-shadow: 0 0 24px rgba(180, 30, 20, 0.4), inset 0 0 30px rgba(0, 0, 0, 0.85);
+}
+
+#consoleOut {
+  height: 168px;
+  overflow-y: auto;
+  padding: 8px 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #cc3a2a;
+}
+
+#consoleOut .warn {
+  color: #ff6a2a;
+  font-weight: 700;
+}
+
+.console-line {
+  display: flex;
+  align-items: center;
+  padding: 6px 10px;
+  border-top: 1px solid #5a1010;
+  background: rgba(20, 2, 2, 0.9);
+}
+
+.console-prompt {
+  color: #ff3020;
+  font-weight: 700;
+  margin-right: 8px;
+}
+
+#consoleCmd {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-family: inherit;
+  font-size: 13px;
+  color: #ff5544;
+  caret-color: #ff3020;
+}
+
+/* ---------- Debriefing (informe final) ---------- */
+.debrief {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #cc3a2a;
+  border: 1px dashed #5a1010;
+  background: rgba(20, 2, 2, 0.7);
+  text-align: left;
+  white-space: pre-wrap;
 }
