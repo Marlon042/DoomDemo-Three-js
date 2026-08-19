@@ -4,6 +4,47 @@ Todas las fechas están en formato local (GMT-6).
 
 ---
 
+## [2026-08-18 08:05] — PRL-412 con carga estilo RE4
+
+### Añadido
+- **Mantén pulsado el botón ~2 segundos para cargar el rayo** (igual que la P.L.R. de Resident Evil 4).
+- **Sonido de "listo"** cuando la carga llega al 100% (`sfx.prlReady`, aviso brillante de dos tonos) + mensaje en pantalla y pulso visual del núcleo.
+- **Carga completa**: al soltar el botón salen **muchos rayos de luz, uno hacia cada enemigo del nivel**, y todos mueren al instante (rayos que se desvanecen, haz principal, destello y sacudida).
+- **Carga parcial** (soltar antes del 100%): rayo dirigido hacia delante que daña solo a lo que apuntas, con daño proporcional a la carga.
+- **Visuales de carga en el arma**: el núcleo cian brilla más y las 3 puntas crecen según la carga; al llegar al 100% pulsan.
+- **Indicador HUD**: la etiqueta del arma muestra `CARGANDO N%` y `¡LISTA!` al cargar.
+
+### Modificado
+- La consola ya no es necesaria para la PRL (se sigue accediendo con la rueda del ratón); `ENTER` abre la consola mientras juegas.
+
+### Archivos modificados
+- `js/game.js` (`startPRLCharge`, `updatePRLCharge`, `releasePRL`, `firePRLFull`, `firePRLPartial`, `showPRLBeam`, `spawnPRLRays`, `setPRLChargeHUD`)
+- `js/weapons.js` (`buildPRL` guarda núcleo y puntas en `userData`)
+- `js/sfx.js` (`prlReady`)
+- `js/game.js`/`index.html` (ratón izquierdo = cargar/soltar, atajo ENTER)
+
+---
+
+## [2026-08-18 07:40] — Arma experimental PRL-412 (rayo de luz)
+
+### Añadido
+- **PRL-412** (P.L.R., homenaje a Resident Evil 4): arma experimental de rayos de luz disponible como 4ª arma (rueda del ratón o consola `weapon 3` / `weapon prl-412`).
+- **Purga total**: el disparo **mata a todos los demonios del nivel de un solo golpe** (incluido el jefe si está presente) y lo cuenta en las estadísticas por arma.
+- **Efectos**: rayo de luz aditivo desde el arma a lo largo de la mira (se desvanece en 0.5 s), destello de pantalla blanco-cian, sacudida de cámara y nuevo sonido de láser (`sfx.prl`).
+- Modelo de arma futurista: cuerpo blanco metálico con núcleo y 3 puntas luminosas cian.
+
+### Modificado
+- `killsByWeapon` pasa a 4 ranuras (constructor y `prepareLevel`).
+- Ayuda de consola actualizada (`weapon <0-3 o nombre>`).
+
+### Archivos modificados
+- `js/weapons.js` (`buildPRL`, 4ª arma en `buildWeapons`)
+- `js/game.js` (`firePRL`, `updatePRLBeam`, haz en `initGun`, rama en `shoot`)
+- `js/sfx.js` (`prl`)
+- `index.html` (`#lightflash`), `style.css` (animación del destello)
+
+---
+
 ## [2026-08-18 07:10] — Orbes del dragón con seguimiento y modo enrage
 
 ### Añadido

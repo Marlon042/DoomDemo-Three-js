@@ -398,6 +398,24 @@ html, body {
   opacity: 1;
 }
 
+#lightflash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.95), rgba(130, 210, 255, 0.5));
+  opacity: 0;
+  pointer-events: none;
+}
+
+#lightflash.flash {
+  animation: lightflash 0.55s ease-out forwards;
+}
+
+@keyframes lightflash {
+  0% { opacity: 0; }
+  8% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
 /* ---------- Barra de vida del boss ---------- */
 #bossbar {
   position: absolute;

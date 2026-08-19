@@ -71,7 +71,7 @@ export class Game {
     this.shotsHit = 0;
     this.damageDealt = 0;
     this.damageTaken = 0;
-    this.killsByWeapon = [0, 0, 0];
+      this.killsByWeapon = [0, 0, 0, 0];
     this.lastDamageWeapon = 0;
     this.killStreak = 0;
     this.maxKillStreak = 0;
@@ -219,6 +219,30 @@ export class Game {
     this.tracer.frustumCulled = false;
     this.tracer.visible = false;
     this.scene.add(this.tracer);
+
+    // Haz de luz del PRL-412 (arma experimental)
+    const beamInner = new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 0.32, 1),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    const beamHalo = new THREE.Mesh(
+      new THREE.BoxGeometry(1.1, 1.1, 1),
+      new THREE.MeshBasicMaterial({ color: 0x55ccff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    beamInner.frustumCulled = false;
+    beamHalo.frustumCulled = false;
+    this.prlBeam = new THREE.Group();
+    this.prlBeam.add(beamInner, beamHalo);
+    this.prlBeam.visible = false;
+    this.prlBeamT = 0;
+    this.scene.add(this.prlBeam);
+
+    // Carga del PRL-412: mantener pulsado para cargar, soltar para disparar
+    this.prlCharging = false;
+    this.prlCharge = 0;
+    this.prlChargeTime = 2;
+    this.prlChargeFlashed = false;
+    this.prlRays = [];
   }
 
   switchWeapon(i) {
@@ -253,9 +277,14 @@ export class Game {
       this.shotsHit = 0;
       this.damageDealt = 0;
       this.damageTaken = 0;
-      this.killsByWeapon = [0, 0, 0];
+    this.killsByWeapon = [0, 0, 0, 0];
       this.killStreak = 0;
       this.maxKillStreak = 0;
+      this.prlCharging = false;
+      this.prlCharge = 0;
+      this.prlChargeFlashed = false;
+      this.prlRays = [];
+      this.resetPRLChargeVisual();
     }
     this.shootCd = 0;
     this.shake = 0;
@@ -354,6 +383,12 @@ export class Game {
         this.toggleConsole();
         return;
       }
+      // Abrir la consola con ENTER (cuando estás jugando)
+      if (e.code === 'Enter' && this.state === 'playing' && !this.consoleOpen) {
+        e.preventDefault();
+        this.toggleConsole();
+        return;
+      }
       if (this.consoleOpen) {
         if (e.code === 'Enter') { e.preventDefault(); this.runConsoleCommand(); }
         else if (e.code === 'Escape') { this.toggleConsole(); }
@@ -374,11 +409,16 @@ export class Game {
     document.addEventListener('mousedown', e => {
       if (this.state !== 'playing' || this.consoleOpen || e.button !== 0) return;
       this.firing = true;
-      if (!this.weapons[this.currentWeapon].auto) this.shoot();
+      const w = this.weapons[this.currentWeapon];
+      if (w.prl) this.startPRLCharge();
+      else if (!w.auto) this.shoot();
     });
 
     document.addEventListener('mouseup', e => {
-      if (e.button === 0) this.firing = false;
+      if (e.button === 0) {
+        this.firing = false;
+        if (this.weapons[this.currentWeapon].prl) this.releasePRL();
+      }
     });
 
     document.addEventListener('wheel', e => {
@@ -490,10 +530,12 @@ export class Game {
       this.updatePickups(dt);
       this.updateGun(dt);
       this.animateGun();
+      this.updatePRLCharge(dt);
       this.updateBossBar();
       this.updateSysStats(dt);
     }
     this.updateParticles(dt);
+    this.updatePRLBeam(dt);
 
     if (this.faceFlashT > 0) this.faceFlashT = Math.max(0, this.faceFlashT - dt);
     if (this.invulnT > 0) this.invulnT = Math.max(0, this.invulnT - dt);
@@ -749,7 +791,7 @@ export class Game {
 
     switch (cmd) {
       case 'help':
-        this.consoleOut('COMANDOS: help · version · god · hp <0-100> · weapon <0-2 o nombre> · level · coords · killall · boss · cls');
+        this.consoleOut('COMANDOS: help · version · god · hp <0-100> · weapon <0-3 o nombre> · level · coords · killall · boss · cls');
         break;
       case 'version':
         this.consoleOut('DOOM.EXE v2.0 — TERMINAL DEL INFIERNO');
@@ -778,7 +820,7 @@ export class Game {
           this.switchWeapon(idx);
           this.consoleOut('ARMA: ' + this.weapons[idx].name);
         } else {
-          this.consoleOut('USO: weapon <0-2 o nombre>', true);
+          this.consoleOut('USO: weapon <0-3 o nombre>', true);
         }
         break;
       }
@@ -1041,7 +1083,6 @@ export class Game {
     this.shootCd = w.fireRate;
     this.shotsFired++;
     this.lastDamageWeapon = this.currentWeapon;
-    this.sfx.shoot();
     this.recoil = Math.min(1, this.recoil + w.recoil);
 
     this.muzzle.visible = true;
@@ -1050,6 +1091,8 @@ export class Game {
       this.muzzle.visible = false;
       this.muzzleLight.intensity = 0;
     }, 60);
+
+    this.sfx.shoot();
 
     if (w.rocket) {
       this.spawnRocket();
@@ -1091,6 +1134,171 @@ export class Game {
     this.shotsHit++;
     this.damageDealt += damage;
     enemy.takeDamage(damage, this);
+  }
+
+  /* --------------------------- PRL-412 (experimental) --------------------------- */
+  // Carga: mantener pulsado para cargar el rayo; al llegar al 100% suena el "listo".
+  startPRLCharge() {
+    if (this.prlCharging || this.shootCd > 0 || this.state !== 'playing') return;
+    this.prlCharging = true;
+    this.prlCharge = 0;
+    this.prlChargeFlashed = false;
+    this.setPRLChargeHUD();
+  }
+
+  updatePRLCharge(dt) {
+    if (!this.prlCharging) return;
+    this.prlCharge = Math.min(1, this.prlCharge + dt / this.prlChargeTime);
+
+    const ud = this.weapons[3].group.userData;
+    if (this.prlCharge >= 1) {
+      // Carga completa: el núcleo pulsa y avisa
+      ud.glow.emissiveIntensity = 5 + Math.sin(this.clock.elapsedTime * 18) * 1.5;
+      ud.prongs.forEach(p => p.scale.setScalar(1.6 + Math.sin(this.clock.elapsedTime * 18) * 0.2));
+      if (!this.prlChargeFlashed) {
+        this.prlChargeFlashed = true;
+        this.sfx.prlReady();
+        this.log('PRL-412 ¡LISTA!', true);
+      }
+    } else {
+      ud.glow.emissiveIntensity = 1.6 + this.prlCharge * 3.4;
+      ud.prongs.forEach(p => p.scale.setScalar(1 + this.prlCharge * 0.6));
+    }
+    this.setPRLChargeHUD();
+  }
+
+  releasePRL() {
+    if (!this.prlCharging) return;
+    this.prlCharging = false;
+    this.prlChargeFlashed = false;
+    if (this.prlCharge >= 1) {
+      this.firePRLFull();
+    } else if (this.prlCharge > 0.05) {
+      this.firePRLPartial();
+    }
+    this.prlCharge = 0;
+    this.resetPRLChargeVisual();
+    this.shootCd = 0.35;
+    this.setPRLChargeHUD();
+  }
+
+  resetPRLChargeVisual() {
+    const ud = this.weapons[3].group.userData;
+    ud.glow.emissiveIntensity = 1.6;
+    ud.prongs.forEach(p => p.scale.setScalar(1));
+  }
+
+  // Carga completa: un rayo hacia CADA enemigo del nivel; todos mueren
+  firePRLFull() {
+    this.shake = Math.min(1, this.shake + 0.6);
+    this.showPRLBeam(45);
+    this.spawnPRLRays();
+
+    const flash = document.getElementById('lightflash');
+    flash.classList.remove('flash');
+    void flash.offsetWidth;
+    flash.classList.add('flash');
+    setTimeout(() => flash.classList.remove('flash'), 600);
+
+    this.sfx.prl();
+    this.log('>>> ¡PRL-412: LIMPIEZA DE PLAGAS!', true);
+
+    let n = 0;
+    for (const e of this.enemies.slice()) {
+      if (!e.dying) { e.takeDamage(99999, this); n++; }
+    }
+    if (n > 0) this.log('PURGADOS: ' + n, false);
+  }
+
+  // Carga parcial: rayo dirigido hacia delante con daño proporcional
+  firePRLPartial() {
+    this.shake = Math.min(1, this.shake + 0.25);
+    this.showPRLBeam(25);
+
+    const dmg = Math.max(34, Math.round(this.weapons[3].damage * this.prlCharge));
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
+    const enemyMeshes = this.enemies.filter(e => !e.dying).map(e => e.group);
+    const wallHits = raycaster.intersectObjects(this.wallMeshes, false);
+    const enemyHits = raycaster.intersectObjects(enemyMeshes, true);
+    const wallD = wallHits.length ? wallHits[0].distance : Infinity;
+    const enemyD = enemyHits.length ? enemyHits[0].distance : Infinity;
+    let endPoint = this.camera.position.clone().add(raycaster.ray.direction.clone().multiplyScalar(25));
+    if (enemyD < wallD && enemyD < Infinity) {
+      endPoint.copy(enemyHits[0].point);
+      const enemy = this.enemies.find(e => e.group === enemyHits[0].object.parent || e.group === enemyHits[0].object);
+      if (enemy) this.hitEnemy(enemy, dmg);
+    } else if (wallD < Infinity) {
+      endPoint.copy(wallHits[0].point);
+    }
+    const attr = this.tracer.geometry.attributes.position;
+    attr.setXYZ(0, this.camera.position.x, this.camera.position.y, this.camera.position.z);
+    attr.setXYZ(1, endPoint.x, endPoint.y, endPoint.z);
+    attr.needsUpdate = true;
+    this.tracer.visible = true;
+    setTimeout(() => { this.tracer.visible = false; }, 70);
+
+    this.sfx.bolt();
+  }
+
+  // Haz principal (visual) a lo largo de la mira
+  showPRLBeam(length) {
+    const dir = new THREE.Vector3();
+    this.camera.getWorldDirection(dir);
+    const start = this.camera.position.clone().addScaledVector(dir, 0.5);
+    const end = start.clone().addScaledVector(dir, length);
+    this.prlBeam.position.copy(start.clone().add(end).multiplyScalar(0.5));
+    this.prlBeam.quaternion.copy(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir));
+    this.prlBeam.scale.set(1, 1, length);
+    this.prlBeam.visible = true;
+    this.prlBeamT = 0.5;
+  }
+
+  // Un rayo hacia cada enemigo vivo (carga completa)
+  spawnPRLRays() {
+    const mat = new THREE.LineBasicMaterial({ color: 0xbfeaff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+    for (const e of this.enemies) {
+      if (e.dying) continue;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+      const line = new THREE.Line(geo, mat.clone());
+      line.frustumCulled = false;
+      const attr = geo.attributes.position;
+      attr.setXYZ(0, this.camera.position.x, this.camera.position.y, this.camera.position.z);
+      attr.setXYZ(1, e.group.position.x, e.group.position.y + 1, e.group.position.z);
+      attr.needsUpdate = true;
+      this.scene.add(line);
+      this.prlRays.push({ line, t: 0.4 });
+    }
+  }
+
+  updatePRLBeam(dt) {
+    if (this.prlBeam.visible) {
+      this.prlBeamT = Math.max(0, this.prlBeamT - dt);
+      const k = this.prlBeamT / 0.5;
+      this.prlBeam.children[0].material.opacity = 0.95 * k;
+      this.prlBeam.children[1].material.opacity = 0.3 * k;
+      if (this.prlBeamT <= 0) this.prlBeam.visible = false;
+    }
+    for (let i = this.prlRays.length - 1; i >= 0; i--) {
+      const r = this.prlRays[i];
+      r.t -= dt;
+      r.line.material.opacity = Math.max(0, (r.t / 0.4) * 0.95);
+      if (r.t <= 0) {
+        this.scene.remove(r.line);
+        this.prlRays.splice(i, 1);
+      }
+    }
+  }
+
+  setPRLChargeHUD() {
+    if (!this.weapons[this.currentWeapon].prl) return;
+    const el = document.getElementById('weapon');
+    if (this.prlCharging) {
+      el.textContent = this.prlCharge >= 1 ? 'PRL-412 ¡LISTA!' : 'PRL-412 CARGANDO ' + Math.round(this.prlCharge * 100) + '%';
+    } else {
+      el.textContent = 'PRL-412';
+    }
   }
 
   /* --------------------------- Lanzamisiles --------------------------- */

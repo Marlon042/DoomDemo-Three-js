@@ -9,13 +9,16 @@ export function buildWeapons() {
   const pistol = buildPistol(metal, dark, tipMat);
   const ak = buildAK(metal, dark, wood, tipMat);
   const launcher = buildLauncher(metal, dark, tipMat);
+  const prl = buildPRL();
   ak.visible = false;
   launcher.visible = false;
+  prl.visible = false;
 
   return [
     { name: 'PISTOLA', group: pistol, damage: 34, fireRate: 0.2, auto: false, recoil: 1 },
     { name: 'AK-7', group: ak, damage: 18, fireRate: 0.08, auto: true, recoil: 0.5 },
     { name: 'LANZAMISILES', group: launcher, damage: 70, fireRate: 0.9, auto: false, recoil: 1.4, rocket: true },
+    { name: 'PRL-412', group: prl, damage: 99999, fireRate: 1.1, auto: false, recoil: 1.2, prl: true },
   ];
 }
 
@@ -91,5 +94,42 @@ function buildLauncher(metal, dark, tipMat) {
   nose.rotation.x = Math.PI / 2;
   nose.position.set(0, 0.05, -0.64);
   g.add(tube, muzzle, sight, body, grip, stock, rocket, nose);
+  return g;
+}
+
+function buildPRL() {
+  const g = new THREE.Group();
+  const white = new THREE.MeshStandardMaterial({ color: 0xe8eef5, metalness: 0.85, roughness: 0.25 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x10141c, metalness: 0.4, roughness: 0.6 });
+  const glow = new THREE.MeshStandardMaterial({ color: 0xbfe8ff, emissive: 0x55ccff, emissiveIntensity: 1.6 });
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.4), white);
+  body.position.set(0, 0.02, 0.02);
+  const coil = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.3, 10), dark);
+  coil.rotation.x = Math.PI / 2;
+  coil.position.set(0, 0.05, -0.22);
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.34, 8), glow);
+  core.rotation.x = Math.PI / 2;
+  core.position.set(0, 0.05, -0.22);
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.24, 0.14), dark);
+  grip.position.set(0, -0.19, 0.14);
+  grip.rotation.z = 0.12;
+  const sight = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.07, 0.2), white);
+  sight.position.set(0, 0.17, 0.02);
+
+  const prongGeo = new THREE.ConeGeometry(0.03, 0.18, 6);
+  const prongs = [];
+  for (let i = -1; i <= 1; i++) {
+    const prong = new THREE.Mesh(prongGeo, glow);
+    prong.rotation.x = Math.PI / 2;
+    prong.position.set(i * 0.07, 0.05, -0.42);
+    prongs.push(prong);
+    g.add(prong);
+  }
+
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.05), dark);
+  cap.position.set(0, 0.05, -0.3);
+  g.add(body, coil, core, grip, sight, cap);
+  g.userData = { glow, prongs };
   return g;
 }

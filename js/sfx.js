@@ -322,6 +322,67 @@ export class Sfx {
     o.start(t); o.stop(t + 0.27);
   }
 
+  // PRL-412: rayo de luz experimental (zumbido agudo + chispazo brillante)
+  prl() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const master = this.ctx.createGain();
+    master.gain.setValueAtTime(0.001, t);
+    master.gain.exponentialRampToValueAtTime(0.5, t + 0.02);
+    master.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+    master.connect(this.ctx.destination);
+
+    [2400, 1180].forEach((f, i) => {
+      const o = this.ctx.createOscillator();
+      o.type = i === 0 ? 'sawtooth' : 'square';
+      o.frequency.setValueAtTime(f, t);
+      o.frequency.exponentialRampToValueAtTime(f * 0.12, t + 0.42);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.2, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+      o.connect(g).connect(master);
+      o.start(t); o.stop(t + 0.47);
+    });
+
+    const buf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * 0.35), this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const filt = this.ctx.createBiquadFilter();
+    filt.type = 'bandpass';
+    filt.frequency.setValueAtTime(3000, t);
+    filt.frequency.exponentialRampToValueAtTime(900, t + 0.3);
+    const ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(0.4, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+    src.connect(filt).connect(ng).connect(master);
+    src.start(t); src.stop(t + 0.37);
+  }
+
+  // PRL-412 cargado al 100%: aviso brillante de dos tonos
+  prlReady() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const master = this.ctx.createGain();
+    master.gain.setValueAtTime(0.001, t);
+    master.gain.exponentialRampToValueAtTime(0.45, t + 0.02);
+    master.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+    master.connect(this.ctx.destination);
+
+    [1320, 1760].forEach((f, i) => {
+      const o = this.ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f, t + i * 0.12);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, t + i * 0.12);
+      g.gain.exponentialRampToValueAtTime(0.32, t + i * 0.12 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.12 + 0.16);
+      o.connect(g).connect(master);
+      o.start(t + i * 0.12); o.stop(t + i * 0.12 + 0.18);
+    });
+  }
+
   dragonRoar() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
