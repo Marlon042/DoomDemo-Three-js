@@ -1,0 +1,87 @@
+# Changelog
+
+Todas las fechas están en formato local (GMT-6).
+
+---
+
+## [2026-08-18 02:10] — Boss final: OGro demonio
+
+### Añadido
+- **Boss final "OGro demonio"**: aparece al eliminar a los 10 enemigos regulares de la arena, en el centro de la misma y con rugido.
+  - Modelo grande: torso, panza, hombros, puños, cabeza con cuernos de hueso, ojos brillantes y alas.
+  - 600 puntos de vida.
+  - Alterna entre dos fases:
+    - **En tierra**: camina hacia el jugador y golpea (25 de daño).
+    - **En vuelo**: despega cada cierto tiempo (con sonido de aleteo), persigue desde el aire a 4.5 m, ataca en picada (20 de daño) y aterriza tras unos segundos.
+  - **Esquiva balas**: salta de lado cuando un disparo pasa cerca (igual que los demonios voladores).
+  - Al morir cae al suelo antes de desvanecerse.
+- **Barra de vida del boss** en el HUD: barra roja centrada bajo la barra superior, con la etiqueta "OGRO DEMONIO", que se actualiza en tiempo real y se oculta al morir o reiniciar.
+- **Sonidos del boss**: rugido grave al aparecer y aleteo al despegar.
+
+### Modificado
+- **Flujo de victoria**: antes, eliminar a todos los enemigos terminaba la partida en victoria. Ahora, matar a los enemigos regulares **invoca al boss**, y la partida se gana al derrotarlo.
+- `takeDamage` distingue entre muerte de enemigo regular (incrementa bajas y puede invocar al boss) y muerte del boss (victoria).
+- Los disparos también pueden ser esquivados por el boss.
+- La pantalla de victoria muestra un texto actualizado que menciona al OGro demonio.
+
+### Archivos modificados
+- `js/enemies.js`, `js/game.js`, `js/sfx.js`, `index.html`, `style.css`
+
+---
+
+## [2026-08-18 01:56] — Lámparas en el techo y lanzamisiles
+
+### Añadido
+- **5 lámparas colgantes de hierro** en el techo de la arena (centro y cuatro esquinas): cadena, jaula, llama y luz cálida (punto de luz, intensidad 5, radio 24), todas parpadeando.
+- **Tercera arma: LANZAMISILES** (daño 70, cadencia 0.9 s, semiautomática, retroceso alto).
+  - Modelo propio: tubo, mirilla, culata, cohete visible con punta brillante.
+  - Dispara un **proyectil real** que vuela en la dirección de la mira y explota al impactar contra muros o enemigos (o al agotar su vida útil).
+  - **Explosión** con:
+    - Destello esférico que crece y se desvanece.
+    - Luz que se apaga en 0.4 s.
+    - 26 partículas de fuego con gravedad que se disuelven.
+    - **Daño en área** (radio 4.5, más daño cerca del centro).
+  - Sacude la cámara al detonar.
+- **Sonidos del lanzamisiles**: silbido de lanzamiento y boom de explosión.
+
+### Modificado
+- **Iluminación general**: la arena quedó menos oscura gracias a las 26 fuentes de luz totales (21 antorchas + 5 lámparas del techo).
+
+### Archivos modificados
+- `js/weapons.js`, `js/game.js`, `js/level.js`, `js/sfx.js`
+
+---
+
+## [2026-08-18 01:31] — Refactor a módulos y corrección de bucle congelado
+
+### Añadido
+- **Reestructuración completa del código en módulos ES** bajo `js/`:
+  - `js/main.js` — punto de entrada.
+  - `js/game.js` — clase `Game`: bucle principal, jugador, disparos, estados y HUD.
+  - `js/enemies.js` — clase base `Enemy` (con herencia) + `Imp`, `FireDemon`, `FlyingDemon` + fábrica `createEnemy`.
+  - `js/weapons.js` — modelos y estadísticas de las armas (`buildWeapons`).
+  - `js/level.js` — mapa, constantes y construcción del nivel (`buildLevel`).
+  - `js/sfx.js` — síntesis de audio WebAudio (clase `Sfx`).
+  - `js/textures.js` — texturas procedimentales (`noiseTexture`).
+- `index.html` ahora carga `js/main.js`.
+
+### Corregido
+- **Bug que congelaba el juego**: los tres tipos de enemigo desestructuraban `{ dx, dist, nx, nz }` de `dirTo()` pero luego usaban `dz` en `Math.atan2(dx, dz)`, lanzando `ReferenceError` cada frame y deteniendo el bucle antes de actualizar cámara y render (se oían los disparos pero la escena quedaba congelada). Se agregó `dz` a la desestructuración.
+
+### Eliminado
+- `game.js` raíz (archivo monolítico de ~1100 líneas), reemplazado por los módulos.
+
+### Archivos modificados
+- `index.html`; eliminado `game.js`; añadidos los 7 archivos de `js/`.
+
+---
+
+## [2026-08-18 00:54] — Initial commit
+
+### Añadido
+- Proyecto "DOOM DEMO" en three.js: arena cerrada con 10 enemigos (6 imps, 2 demonios de fuego, 2 demonios voladores), botiquines, 21 antorchas en las paredes, muros y techo de 8 metros.
+- Dos armas: PISTOLA y AK-7 (con cambio por rueda del mouse).
+- HUD con vida, arma, enemigos restantes y bajas; menú principal, pausa y pantalla de fin de partida.
+- Sonidos sintetizados con WebAudio (disparos, impactos, muerte, daño, botiquín, cambio de arma, fuego, esquive y fanfarria).
+- Servidor estático (`server.js`) en el puerto 8080.
+- Cámara en primera persona con puntero bloqueado, movimiento WASD + Shift para correr, y parpadeo de antorchas.
