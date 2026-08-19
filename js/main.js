@@ -40,10 +40,3 @@ if (sessionStorage.getItem('doom_booted')) {
   };
   setTimeout(typeLine, 260);
 }
-
-// Glitch CRT aleatorio
-const glitch = document.querySelector('.crt-glitch');
-setInterval(() => {
-  glitch.classList.add('on');
-  setTimeout(() => glitch.classList.remove('on'), 130);
-}, 2600 + Math.random() * 3200);

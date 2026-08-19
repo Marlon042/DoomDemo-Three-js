@@ -4,6 +4,22 @@ Todas las fechas están en formato local (GMT-6).
 
 ---
 
+## [2026-08-18 09:00] — Interfaz más clara (quitar atenuado)
+
+### Quitado
+- **Efectos CRT que oscurecían la pantalla**: eliminadas las capas de `scanlines`, `vignette`, `bezel` y `crt-flicker` que atenuaban los bordes y la interfaz (el "borde oscurecido" y el parpadeo).
+- Eliminado el glitch CRT aleatorio (elemento y su JS en `main.js`).
+
+### Mejorado
+- **Estadísticas más visibles**: etiquetas de la barra superior más claras (`#ff7a5a`) y las estadísticas del sistema (FPS/MS/posición/RAM/tiempo) pasan a un tono más claro y un punto más grandes.
+
+### Archivos modificados
+- `index.html` (quita capas CRT)
+- `style.css` (quita estilos CRT, aclara `.stat` y `#sysstats`)
+- `js/main.js` (quita el glitch)
+
+---
+
 ## [2026-08-18 08:40] — Ogro (boss #1) rework: solo tierra, enrage con orbes destructibles
 
 ### Cambiado
