@@ -9,30 +9,46 @@
 <body>
   <canvas id="game"></canvas>
 
+  <!-- Efectos CRT -->
+  <div class="scanlines"></div>
+  <div class="vignette"></div>
+  <div class="crt-flicker"></div>
+  <div class="bezel"></div>
+
   <!-- HUD -->
   <div id="hud" class="hidden">
     <div id="crosshair"></div>
     <div id="topbar">
-      <div class="stat">VIDA <span id="health">100</span></div>
-      <div class="stat">ARMA <span id="weapon">PISTOLA</span></div>
-      <div class="stat">NIVEL <span id="level">1</span></div>
-      <div class="stat">DEMONIOS <span id="enemies">0</span></div>
-      <div class="stat">MUERTOS <span id="kills">0</span></div>
+      <span class="stat">VIDA <b id="health">100</b></span>
+      <span class="stat">ARMA <b id="weapon">PISTOLA</b></span>
+      <span class="stat">NIVEL <b id="level">1</b></span>
+      <span class="stat">DEMONIOS <b id="enemies">0</b></span>
+      <span class="stat">MUERTOS <b id="kills">0</b></span>
     </div>
+    <div id="sysstats">
+      FPS <b id="stFps">0</b> · MS <b id="stMs">0.0</b> · X <b id="stX">0.0</b> Z <b id="stZ">0.0</b> · RAM <b id="stRam">0</b>MB · T <b id="stTime">00:00</b>
+    </div>
+    <div id="log"></div>
     <div id="bossbar" class="hidden">
       <div id="bosslabel" class="boss-label">OGRO DEMONIO</div>
       <div id="bossbar-track"><div id="bossfill"></div></div>
     </div>
     <div id="damage"></div>
-    <div id="hint">Clic para disparar · WASD para moverte · Rueda para cambiar de arma · Esc para pausar</div>
+    <div id="hint">CLIC DISPARAR · WASD MOVER · RUEDA ARMA · ESC PAUSA</div>
+  </div>
+
+  <!-- Arranque (boot) -->
+  <div id="boot" class="overlay">
+    <pre id="bootText"></pre>
   </div>
 
   <!-- Menú principal -->
-  <div id="menu" class="overlay">
+  <div id="menu" class="overlay hidden">
     <div class="panel menu-panel">
       <h1 class="doom-title">DOOM</h1>
       <h2 class="doom-sub">DEMO 3D</h2>
-      <p class="menu-text">Entra al infierno. Derrota a los demonios y a los jefes de los dos niveles.</p>
+      <p class="boot-ver">DOOM.EXE v2.0 · C:\DOOM&gt;_</p>
+      <p class="menu-text">ENTRA AL INFIERNO. DERROTA A LOS DEMONIOS Y A LOS JEFES DE LOS DOS NIVELES.</p>
       <button id="btnPlay" class="btn primary">JUGAR</button>
       <button id="btnExit" class="btn">SALIR</button>
     </div>

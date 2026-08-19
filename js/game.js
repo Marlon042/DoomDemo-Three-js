@@ -57,6 +57,9 @@ export class Game {
     this.levelIndex = 0;
     this.levelName = 'ARENA INFERNAL';
     this.player = { x: 0, z: 0, r: 0.45 };
+    this.timePlayed = 0;
+    this.frameCount = 0;
+    this.logEl = document.getElementById('log');
 
     this.walls = [];
     this.wallMeshes = [];
@@ -203,6 +206,7 @@ export class Game {
     this.shootCd = 0.25;
     this.firing = false;
     this.sfx.switchWeapon();
+    this.log('ARMA: ' + this.weapons[i].name);
     this.updateHUD();
   }
 
@@ -244,6 +248,7 @@ export class Game {
       this.sfx.levelClear();
       this.loadLevel(this.levelIndex + 1);
       this.prepareLevel(false);
+      this.log('>>> NIVEL ' + (this.levelIndex + 1) + ' CARGADO: ' + this.levelName, true);
     } else {
       this.gameOver(true);
     }
@@ -306,6 +311,9 @@ export class Game {
     document.getElementById('pause').classList.add('hidden');
     document.getElementById('end').classList.add('hidden');
     document.getElementById('hud').classList.remove('hidden');
+    this.logEl.innerHTML = '';
+    this.log('INICIANDO DOOM.EXE');
+    this.log('NIVEL 1: ' + LEVELS[0].name);
     this.resetGame();
     this.state = 'playing';
     this.firing = false;
@@ -353,6 +361,7 @@ export class Game {
     const dt = Math.min(this.clock.getDelta(), 0.05);
 
     if (this.state === 'playing') {
+      this.timePlayed += dt;
       this.updatePlayer(dt);
       this.updateEnemies(dt);
       this.updateFireballs(dt);
@@ -363,6 +372,7 @@ export class Game {
       this.updateGun(dt);
       this.animateGun();
       this.updateBossBar();
+      this.updateSysStats(dt);
     }
     this.updateParticles(dt);
 
@@ -392,6 +402,31 @@ export class Game {
       tor.light.intensity = tor.base * (1 + f);
       tor.flame.scale.setScalar(1 + f * 0.8);
     }
+  }
+
+  /* --------------------------- Terminal (log) --------------------------- */
+  log(msg, warn) {
+    const line = document.createElement('div');
+    line.className = 'log-line' + (warn ? ' log-warn' : '');
+    line.textContent = '> ' + msg;
+    this.logEl.prepend(line);
+    while (this.logEl.children.length > 7) this.logEl.removeChild(this.logEl.lastChild);
+  }
+
+  updateSysStats(dt) {
+    this.frameCount++;
+    if (this.frameCount % 15 !== 0) return;
+    document.getElementById('stFps').textContent = Math.round(1 / dt);
+    document.getElementById('stMs').textContent = (dt * 1000).toFixed(1);
+    document.getElementById('stX').textContent = this.player.x.toFixed(1);
+    document.getElementById('stZ').textContent = this.player.z.toFixed(1);
+    if (performance.memory) {
+      document.getElementById('stRam').textContent = Math.round(performance.memory.usedJSHeapSize / 1048576);
+    }
+    const secs = Math.floor(this.timePlayed);
+    const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+    const ss = String(secs % 60).padStart(2, '0');
+    document.getElementById('stTime').textContent = mm + ':' + ss;
   }
 
   updatePlayer(dt) {
@@ -427,6 +462,7 @@ export class Game {
     this.health -= amount;
     this.shake = 0.6;
     this.sfx.hurt();
+    this.log('-' + amount + ' VIDA', true);
     const dmg = document.getElementById('damage');
     dmg.classList.add('flash');
     setTimeout(() => dmg.classList.remove('flash'), 120);
@@ -442,6 +478,7 @@ export class Game {
     this.enemies.push(e);
     this.boss = e;
     this.sfx.bossRoar();
+    this.log('>>> BOSS DETECTADO: ' + this.bossName, true);
     this.updateHUD();
     this.updateBossBar();
   }
@@ -609,6 +646,7 @@ export class Game {
         this.scene.remove(p.group);
         this.pickups.splice(i, 1);
         this.sfx.pickup();
+        this.log('+25 VIDA');
         this.updateHUD();
       }
     }
@@ -831,6 +869,7 @@ export class Game {
     document.exitPointerLock();
     this.sfx.fanfare(win);
     document.getElementById('bossbar').classList.add('hidden');
+    this.log(win ? 'HAS GANADO' : 'HAS MUERTO', true);
     document.getElementById('endTitle').textContent = win ? 'HAS GANADO' : 'HAS MUERTO';
     document.getElementById('endStats').textContent = win
       ? `${this.kills} demonios eliminados en total · Vida restante: ${Math.max(0, Math.round(this.health))}`

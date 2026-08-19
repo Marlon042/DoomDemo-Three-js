@@ -4,6 +4,39 @@ Todas las fechas están en formato local (GMT-6).
 
 ---
 
+## [2026-08-18 03:10] — Interfaz retro CRT estilo terminal roja
+
+### Añadido
+- **Interfaz rediseñada al estilo terminal/CRT rojo** (estética "PowerShell del infierno"):
+  - Todo el texto en **monospace rojo fósforo** sobre fondo negro, con resplandor (glow).
+  - **Arranque tipo DOS**: al abrir el juego se teclean líneas de carga (`DOOM.EXE v2.0 — MEMORIA: 640K OK`, `CARGA DE NIVEL 1...`, `CONECTANDO TERMINAL DEL INFIERNO...`) y luego se muestra el menú. La secuencia se salta en visitas posteriores.
+  - **Menú estilo terminal**: título DOOM en rojo con cursor parpadeante `C:\DOOM>_` y botones que se invierten al pasar el ratón.
+- **Panel de datos técnicos en el HUD** (se actualiza en tiempo real durante la partida):
+  - FPS y milisegundos por frame.
+  - Coordenadas X/Z del jugador.
+  - Memoria del navegador usada (RAM en MB).
+  - Tiempo de partida transcurrido.
+- **Log de eventos en vivo** (consola en la esquina inferior izquierda, últimos 7 eventos):
+  - Muertes: `> IMP ELIMINADO`, `> BRUJO DEMONÍACO ELIMINADO`, etc.
+  - Avisos destacados en rojo: `> -12 VIDA`, `>>> BOSS DETECTADO: OGRO DEMONIO`, `>>> NIVEL 2 CARGADO`, `HAS GANADO`/`HAS MUERTO`.
+  - Otros: `+25 VIDA`, `ARMA: AK-7`, `INICIANDO DOOM.EXE`.
+- **Efectos CRT**:
+  - **Scanlines** horizontales sobre toda la pantalla.
+  - **Parpadeo** sutil del fósforo.
+  - **Viñeta** oscura en los bordes.
+  - **Bezel** de marco de monitor con brillo rojo interior.
+- Cruces de mira roja con resplandor, barra de vida del boss con patrón de barras de terminal y HUD con estilo de línea de estado.
+
+### Modificado
+- `style.css` reescrito por completo (tipografía monospace, paleta roja, efectos CRT).
+- `js/main.js` ahora ejecuta la secuencia de arranque (con `sessionStorage` para omitirla) y expone la instancia del juego en `window.game`.
+- `js/game.js` añade `log()`, `updateSysStats()` y enganches de eventos al log.
+
+### Archivos modificados
+- `index.html`, `style.css`, `js/main.js`, `js/game.js`, `js/enemies.js`
+
+---
+
 ## [2026-08-18 02:45] — Nivel 2: Ruinas al amanecer
 
 ### Añadido

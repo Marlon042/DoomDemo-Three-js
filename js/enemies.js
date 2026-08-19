@@ -70,6 +70,7 @@ export class Enemy {
       this.dieT = 0;
       game.kills++;
       game.sfx.die();
+      game.log(ENEMY_LABELS[this.type] + ' ELIMINADO');
       game.updateHUD();
       if (this.isBoss) {
         game.boss = null;
@@ -81,6 +82,16 @@ export class Enemy {
     }
   }
 }
+
+const ENEMY_LABELS = {
+  imp: 'IMP',
+  fire: 'DEMONIO DE FUEGO',
+  fly: 'DEMONIO VOLADOR',
+  archer: 'ARQUERO ESQUELETO',
+  warlock: 'BRUJO DEMONÍACO',
+  boss: 'OGRO DEMONIO',
+  dragon: 'DRAGÓN DEMONÍACO',
+};
 
 /* ------------------------------- Imp ------------------------------- */
 export class Imp extends Enemy {
