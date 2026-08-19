@@ -4,6 +4,56 @@ Todas las fechas están en formato local (GMT-6).
 
 ---
 
+## [2026-08-18 11:00] — Salto con ESPACIO
+
+### Añadido
+- **Salto con la tecla ESPACIO** mientras juegas: la cámara sube y baja con gravedad (sin doble salto). Sonido de salto (`sfx.jump`).
+
+### Archivos modificados
+- `js/game.js` (estado vertical del jugador, `tryJump`, gravedad en `updatePlayer`, cámara usa `player.y`)
+- `js/sfx.js` (`jump`)
+
+---
+
+## [2026-08-18 10:40] — Lanzamisiles mejorado: misil realista con estela de humo
+
+### Añadido
+- **Estela de humo** del misil: bocanadas de humo gris que suben, crecen y se desvanecen detrás del misil + **chispas del escape** (naranjas/amarillas) y un **brillo de luz** en la parte trasera.
+- **Nueva forma del misil** (`buildRocket`): ojiva cónica roja, cuerpo gris, 3 aletas marrones y tobera oscura (antes era un simple cilindro que parecía un rectángulo).
+
+### Archivos modificados
+- `js/game.js` (`buildRocket`, `spawnRocket`, `updateRockets` con estela, `updateParticles` con rama de humo)
+
+---
+
+## [2026-08-18 10:05] — Orbes mucho más fáciles de destruir
+
+### Modificado
+- **Puntería contra los orbes muy mejorada**: ahora el impacto de bala se calcula con una **esfera generosa (radio 0.6)** en vez del mesh pequeño, así que basta con disparar cerca del orbe para acertar (antes los disparos fallaban fácilmente y parecía que había que disparar mucho).
+- Los orbes se pueden destruir **incluso atravesando muros** (igual que ellos atraviesan paredes), ya que tienen prioridad sobre las paredes en el disparo.
+- Vida del orbe: **2 disparos** (dentro del límite de "a lo mucho 3").
+
+### Archivos modificados
+- `js/game.js` (impacto de orbes por prueba de esfera con prioridad sobre muros)
+
+---
+
+## [2026-08-18 09:20] — Orbes de los dos bosses destructibles con daño por disparo
+
+### Añadido
+- **Los orbes del dragón (boss #2) ahora también se pueden disparar/destruir**, igual que los del ogro.
+
+### Modificado
+- Los orbes destructibles tienen **vida (2 disparos)**:
+  - **Al recibir daño** (sin destruirse): **chispa pequeña** (`sparkAt`) y sonido suave (`orbHit`).
+  - **Al destruirse**: **explosión grande y real** (`burstAt` mejorado: destello mayor, más chispas y luz más fuerte) y sonido `orbPop`.
+
+### Archivos modificados
+- `js/game.js` (`hitFireball`, `dragonBreath` con orbes destructibles, `shootFireball` con `hp`, `burstAt` ampliado, `sparkAt` nuevo)
+- `js/sfx.js` (`orbHit`)
+
+---
+
 ## [2026-08-18 09:00] — Interfaz más clara (quitar atenuado)
 
 ### Quitado

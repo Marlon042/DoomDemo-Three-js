@@ -383,6 +383,21 @@ export class Sfx {
     });
   }
 
+  // Salto: subida corta
+  jump() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(260, t);
+    o.frequency.exponentialRampToValueAtTime(520, t + 0.12);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.14, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    o.connect(g).connect(this.ctx.destination);
+    o.start(t); o.stop(t + 0.18);
+  }
+
   // Orbe destruido: pop corto
   orbPop() {
     if (!this.ctx) return;
@@ -396,6 +411,21 @@ export class Sfx {
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
     o.connect(g).connect(this.ctx.destination);
     o.start(t); o.stop(t + 0.14);
+  }
+
+  // Orbe recibe daño: tink pequeño y suave
+  orbHit() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(1100, t);
+    o.frequency.exponentialRampToValueAtTime(800, t + 0.06);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+    o.connect(g).connect(this.ctx.destination);
+    o.start(t); o.stop(t + 0.1);
   }
 
   dragonRoar() {

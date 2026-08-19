@@ -30,8 +30,8 @@ export class Game {
     this.fireballGeo = new THREE.SphereGeometry(0.18, 8, 8);
     this.fireballMat = new THREE.MeshBasicMaterial({ color: 0xff6600, transparent: true, opacity: 0.95 });
     this.rockets = [];
-    this.rocketGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.4, 8);
-    this.rocketMat = new THREE.MeshBasicMaterial({ color: 0xcc8844 });
+    this.smokeGeo = new THREE.SphereGeometry(0.1, 7, 7);
+    this.smokeMat = new THREE.MeshBasicMaterial({ color: 0x888888, transparent: true, opacity: 0.35, depthWrite: false });
     this.arrows = [];
     this.arrowGeo = new THREE.ConeGeometry(0.06, 0.5, 6);
     this.arrowMat = new THREE.MeshBasicMaterial({ color: 0xffe8c0 });
@@ -60,7 +60,7 @@ export class Game {
     this.levelIndex = 0;
     this.levelName = 'ARENA INFERNAL';
     this.selectedLevel = 0;
-    this.player = { x: 0, z: 0, r: 0.45 };
+    this.player = { x: 0, z: 0, r: 0.45, y: 1.55, vy: 0, grounded: true };
     this.timePlayed = 0;
     this.frameCount = 0;
     this.logEl = document.getElementById('log');
@@ -294,6 +294,9 @@ export class Game {
     this.pitch = 0;
     this.player.x = this.playerStart.x;
     this.player.z = this.playerStart.z;
+    this.player.y = 1.55;
+    this.player.vy = 0;
+    this.player.grounded = true;
 
     for (const s of this.enemySpawns) {
       const e = createEnemy(s.x, s.z, s.type);
@@ -395,6 +398,7 @@ export class Game {
         return;
       }
       this.keys[e.code] = true;
+      if (e.code === 'Space' && this.state === 'playing') this.tryJump();
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     });
     document.addEventListener('keyup', e => { this.keys[e.code] = false; });
@@ -543,7 +547,7 @@ export class Game {
 
     const camX = this.player.x;
     const camZ = this.player.z;
-    let sy = 1.55, sz = 0;
+    let sy = this.player.y, sz = 0;
 
     this.updateTorches();
 
@@ -671,6 +675,17 @@ export class Game {
   }
 
   updatePlayer(dt) {
+    // Salto y gravedad
+    this.player.vy -= 24 * dt;
+    this.player.y += this.player.vy * dt;
+    if (this.player.y <= 1.55) {
+      this.player.y = 1.55;
+      this.player.vy = 0;
+      this.player.grounded = true;
+    } else {
+      this.player.grounded = false;
+    }
+
     let dx = 0, dz = 0;
     if (this.keys['KeyW'] || this.keys['ArrowUp']) dz -= 1;
     if (this.keys['KeyS'] || this.keys['ArrowDown']) dz += 1;
@@ -692,6 +707,13 @@ export class Game {
     }
     this.player.vx = dt > 0 ? (this.player.x - px0) / dt : 0;
     this.player.vz = dt > 0 ? (this.player.z - pz0) / dt : 0;
+  }
+
+  tryJump() {
+    if (!this.player.grounded) return;
+    this.player.vy = 7.6;
+    this.player.grounded = false;
+    this.sfx.jump();
   }
 
   collides(x, z, r = this.player.r, h = 0) {
@@ -735,6 +757,9 @@ export class Game {
     this.shake = 0.6;
     this.player.x = this.playerStart.x;
     this.player.z = this.playerStart.z;
+    this.player.y = 1.55;
+    this.player.vy = 0;
+    this.player.grounded = true;
     this.yaw = Math.PI;
     this.pitch = 0;
     this.sfx.hurt();
@@ -905,7 +930,7 @@ export class Game {
     const light = new THREE.PointLight(0xff5500, 2.2, 6);
     mesh.add(light);
     this.scene.add(mesh);
-    this.fireballs.push({ mesh, x, z, y, y0: y, turn, destructible, vx: Math.cos(ang) * 6, vz: Math.sin(ang) * 6, life: 5 });
+    this.fireballs.push({ mesh, x, z, y, y0: y, turn, destructible, hp: destructible ? 2 : 0, vx: Math.cos(ang) * 6, vz: Math.sin(ang) * 6, life: 5 });
     this.sfx.fireball();
   }
 
@@ -926,7 +951,7 @@ export class Game {
     const spread = e.enraged ? 0.2 : 0.16;
     const half = Math.floor(n / 2);
     for (let i = -half; i <= half; i++) {
-      this.shootFireball(e.x, e.z, base + i * spread, y, turn);
+      this.shootFireball(e.x, e.z, base + i * spread, y, turn, true);
     }
     this.sfx.dragonRoar();
   }
@@ -943,7 +968,21 @@ export class Game {
     }
   }
 
-  // Destruye un orbe con una pequeña explosión visual
+  // Los orbes de los bosses se pueden disparar: reciben daño por disparo,
+// animación pequeña al recibir daño y explosión grande al destruirse
+hitFireball(i) {
+    const fb = this.fireballs[i];
+    this.shotsHit++;
+    fb.hp--;
+    if (fb.hp <= 0) {
+      this.destroyFireball(i);
+    } else {
+      this.sparkAt(fb.mesh.position);
+      this.sfx.orbHit();
+    }
+  }
+
+  // Destruye un orbe con una explosión real (grande)
   destroyFireball(i) {
     const fb = this.fireballs[i];
     this.burstAt(fb.mesh.position);
@@ -1131,17 +1170,30 @@ export class Game {
     const enemyMeshes = this.enemies.filter(e => !e.dying).map(e => e.group);
     const wallHits = raycaster.intersectObjects(this.wallMeshes, false);
     const enemyHits = raycaster.intersectObjects(enemyMeshes, true);
-    const orbMeshes = this.fireballs.filter(fb => fb.destructible).map(fb => fb.mesh);
-    const orbHits = raycaster.intersectObjects(orbMeshes, false);
     const wallD = wallHits.length ? wallHits[0].distance : Infinity;
     const enemyD = enemyHits.length ? enemyHits[0].distance : Infinity;
-    const orbD = orbHits.length ? orbHits[0].distance : Infinity;
+
+    // Impacto de orbes por prueba de esfera generosa (fácil de acertar)
+    // y con prioridad sobre los muros (los orbes atraviesan las paredes)
+    const ray = raycaster.ray;
+    let orbD = Infinity;
+    let orbTarget = null;
+    for (const fb of this.fireballs) {
+      if (!fb.destructible) continue;
+      const c = fb.mesh.position;
+      const t = (c.x - ray.origin.x) * ray.direction.x + (c.y - ray.origin.y) * ray.direction.y + (c.z - ray.origin.z) * ray.direction.z;
+      if (t < 0) continue;
+      const cx = ray.origin.x + ray.direction.x * t;
+      const cy = ray.origin.y + ray.direction.y * t;
+      const cz = ray.origin.z + ray.direction.z * t;
+      const d = Math.hypot(cx - c.x, cy - c.y, cz - c.z);
+      if (d < 0.6 && t < orbD) { orbD = t; orbTarget = fb; }
+    }
 
     let endPoint = this.camera.position.clone().add(raycaster.ray.direction.clone().multiplyScalar(30));
-    if (orbD < wallD && orbD < enemyD && orbD < Infinity) {
-      endPoint.copy(orbHits[0].point);
-      const fb = this.fireballs.find(f => f.mesh === orbHits[0].object);
-      if (fb) this.destroyFireball(this.fireballs.indexOf(fb));
+    if (orbD < enemyD && orbD < Infinity) {
+      endPoint.copy(ray.origin).addScaledVector(ray.direction, orbD);
+      this.hitFireball(this.fireballs.indexOf(orbTarget));
     } else if (enemyD < wallD && enemyD < Infinity) {
       endPoint.copy(enemyHits[0].point);
       const enemy = this.enemies.find(e => e.group === enemyHits[0].object.parent || e.group === enemyHits[0].object);
@@ -1330,13 +1382,51 @@ export class Game {
   }
 
   /* --------------------------- Lanzamisiles --------------------------- */
+  buildRocket() {
+    const g = new THREE.Group();
+    const bodyMat = new THREE.MeshBasicMaterial({ color: 0xb8b8b8 });
+    const noseMat = new THREE.MeshBasicMaterial({ color: 0xff5533 });
+    const finMat = new THREE.MeshBasicMaterial({ color: 0x8a5a2a });
+    const darkMat = new THREE.MeshBasicMaterial({ color: 0x333333 });
+
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.34, 10), bodyMat);
+    body.rotation.x = Math.PI / 2;
+    g.add(body);
+
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.18, 10), noseMat);
+    nose.rotation.x = Math.PI / 2;
+    nose.position.z = 0.26;
+    g.add(nose);
+
+    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.08, 10), darkMat);
+    nozzle.rotation.x = Math.PI / 2;
+    nozzle.position.z = -0.21;
+    g.add(nozzle);
+
+    for (let i = 0; i < 3; i++) {
+      const holder = new THREE.Group();
+      holder.rotation.y = (i / 3) * Math.PI * 2;
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.13, 0.12), finMat);
+      fin.position.y = 0.09;
+      fin.position.z = -0.16;
+      holder.add(fin);
+      g.add(holder);
+    }
+
+    const glow = new THREE.PointLight(0xff8833, 1.6, 5);
+    glow.position.z = -0.28;
+    g.add(glow);
+
+    return g;
+  }
+
   spawnRocket() {
     const dir = new THREE.Vector3();
     this.camera.getWorldDirection(dir);
-    const mesh = new THREE.Mesh(this.rocketGeo, this.rocketMat);
+    const mesh = this.buildRocket();
     mesh.position.copy(this.camera.position).addScaledVector(dir, 0.6);
     this.scene.add(mesh);
-    this.rockets.push({ mesh, dir: dir.clone(), speed: 26, life: 3.5 });
+    this.rockets.push({ mesh, dir: dir.clone(), speed: 26, life: 3.5, trailT: 0 });
     this.sfx.rocket();
   }
 
@@ -1347,6 +1437,42 @@ export class Game {
       r.mesh.position.addScaledVector(r.dir, r.speed * dt);
       r.mesh.rotation.set(0, 0, 0);
       r.mesh.lookAt(r.mesh.position.clone().add(r.dir));
+
+      // Estela de humo: bocanadas detrás del misil que suben y se desvanecen
+      r.trailT += Math.min(dt, 0.05);
+      const puffsPerSec = 45;
+      let need = Math.floor(r.trailT * puffsPerSec);
+      need = Math.min(need, 8);
+      r.trailT -= need / puffsPerSec;
+      for (let n = 0; n < need; n++) {
+        const back = r.mesh.position.clone().addScaledVector(r.dir, -0.32);
+        const jitter = new THREE.Vector3((Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.08);
+        back.add(jitter);
+        const a = Math.random() * Math.PI * 2;
+        const s = new THREE.Mesh(this.smokeGeo, this.smokeMat.clone());
+        s.position.copy(back);
+        s.userData = {
+          smoke: true,
+          vel: new THREE.Vector3(Math.cos(a) * 0.25, 0.5 + Math.random() * 0.5, Math.sin(a) * 0.25),
+          life: 0.6 + Math.random() * 0.35,
+          tot: 0.95,
+          r0: 0.8 + Math.random() * 0.5,
+        };
+        this.scene.add(s);
+        this.particles.push(s);
+
+        // Chispas del escape (amarillas, cortas)
+        const e = new THREE.Mesh(this.particleGeo, this.particleMat.clone());
+        e.material.color.set(0xffcc44);
+        e.position.copy(back);
+        const sp = 2 + Math.random() * 3;
+        e.userData = {
+          vel: new THREE.Vector3((Math.random() - 0.5), (Math.random() - 0.5), (Math.random() - 0.5)).normalize().multiplyScalar(sp),
+          life: 0.12 + Math.random() * 0.12,
+        };
+        this.scene.add(e);
+        this.particles.push(e);
+      }
 
       let boom = r.life <= 0;
       if (!boom && this.collides(r.mesh.position.x, r.mesh.position.z, 0.15)) {
@@ -1417,28 +1543,53 @@ export class Game {
   }
 
   // Pequeña explosión visual (sin daño) para orbes destruidos
+  // Explosión real (grande): cuando un orbe se destruye
   burstAt(pos) {
     const p = pos.clone();
     const flash = new THREE.Mesh(this.explosionGeo, this.explosionMat.clone());
     flash.position.copy(p);
-    flash.scale.setScalar(0.25);
+    flash.scale.setScalar(0.6);
     this.scene.add(flash);
     this.particles.push(flash);
 
-    const light = new THREE.PointLight(0xff8833, 5, 10, 2);
+    const light = new THREE.PointLight(0xff8833, 9, 16, 2);
     light.position.copy(p);
     this.scene.add(light);
     this.explosionLights.push({ mesh: light, t: 0 });
 
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 22; i++) {
       const m = new THREE.Mesh(this.particleGeo, this.particleMat.clone());
       m.position.copy(p);
       const a = Math.random() * Math.PI * 2;
       const b = Math.random() * Math.PI - Math.PI / 2;
-      const sp = 2 + Math.random() * 4;
+      const sp = 3.5 + Math.random() * 6;
       m.userData = {
         vel: new THREE.Vector3(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)).multiplyScalar(sp),
-        life: 0.3 + Math.random() * 0.3,
+        life: 0.45 + Math.random() * 0.35,
+      };
+      this.scene.add(m);
+      this.particles.push(m);
+    }
+  }
+
+  // Chispa pequeña: cuando un orbe recibe daño pero no se destruye
+  sparkAt(pos) {
+    const p = pos.clone();
+    const flash = new THREE.Mesh(this.explosionGeo, this.explosionMat.clone());
+    flash.position.copy(p);
+    flash.scale.setScalar(0.12);
+    this.scene.add(flash);
+    this.particles.push(flash);
+
+    for (let i = 0; i < 5; i++) {
+      const m = new THREE.Mesh(this.particleGeo, this.particleMat.clone());
+      m.position.copy(p);
+      const a = Math.random() * Math.PI * 2;
+      const b = Math.random() * Math.PI - Math.PI / 2;
+      const sp = 1.5 + Math.random() * 2.5;
+      m.userData = {
+        vel: new THREE.Vector3(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)).multiplyScalar(sp),
+        life: 0.2 + Math.random() * 0.15,
       };
       this.scene.add(m);
       this.particles.push(m);
@@ -1449,7 +1600,19 @@ export class Game {
     // Destellos de explosión: crecen y se desvanecen
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const m = this.particles[i];
-      if (m.userData && m.userData.vel) {
+      if (m.userData && m.userData.smoke) {
+        // Humo: sube despacio, se expande y se desvanece
+        m.userData.life -= dt;
+        const k = Math.max(0, m.userData.life / m.userData.tot);
+        m.position.addScaledVector(m.userData.vel, dt);
+        m.userData.vel.y += 0.9 * dt;
+        m.material.opacity = 0.35 * k;
+        m.scale.setScalar(m.userData.r0 * (1 + (1 - k) * 2.5));
+        if (m.userData.life <= 0) {
+          this.scene.remove(m);
+          this.particles.splice(i, 1);
+        }
+      } else if (m.userData && m.userData.vel) {
         m.userData.life -= dt;
         m.position.addScaledVector(m.userData.vel, dt);
         m.userData.vel.y -= 12 * dt;
