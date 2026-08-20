@@ -1,0 +1,6 @@
+{
+  "name": "doom-game",
+  "version": "1.0.0",
+  "description": "DOOM 3D online",
+  "type": "module"
+}
