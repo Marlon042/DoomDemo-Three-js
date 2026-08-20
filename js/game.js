@@ -79,6 +79,7 @@ export class Game {
     this.faceEl = document.getElementById('face');
     this.faceCtx = this.faceEl.getContext('2d');
     this.radarEl = document.getElementById('radar');
+    this.radarBlink = 0;
     this.consoleEl = document.getElementById('console');
     this.consoleOutEl = document.getElementById('consoleOut');
     this.consoleInput = document.getElementById('consoleCmd');
@@ -608,20 +609,51 @@ export class Game {
     for (let i = 0; i < ROWS; i++) grid.push(new Array(COLS).fill('.'));
     const cx = v => Math.min(COLS - 1, Math.max(0, Math.round(((v - b.minX) / (b.maxX - b.minX)) * (COLS - 1))));
     const cz = v => Math.min(ROWS - 1, Math.max(0, Math.round(((v - b.minZ) / (b.maxZ - b.minZ)) * (ROWS - 1))));
-    grid[cz(this.player.z)][cx(this.player.x)] = '@';
+
+    // Flecha de orientación del jugador (hacia dónde mira)
+    const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
+    let pg = '@';
+    if (Math.abs(fx) > Math.abs(fz)) pg = fx > 0 ? '>' : '<';
+    else pg = fz > 0 ? 'v' : '^';
+    grid[cz(this.player.z)][cx(this.player.x)] = pg;
+
+    // Enemigos por tipo; el jefe parpadea
+    const bossAlive = this.enemies.some(e => !e.dying && e.isBoss);
+    this.radarBlink ^= 1;
     for (const e of this.enemies) {
       if (e.dying) continue;
       const x = cx(e.group.position.x);
       const z = cz(e.group.position.z);
-      if (grid[z][x] === '.') grid[z][x] = e.isBoss ? '!' : 'E';
+      if (grid[z][x] !== '.') continue;
+      if (e.isBoss) grid[z][x] = this.radarBlink ? '!' : '*';
+      else if (e.type === 'fly') grid[z][x] = 'V';
+      else if (e.type === 'archer') grid[z][x] = 'A';
+      else if (e.type === 'warlock') grid[z][x] = 'W';
+      else grid[z][x] = 'E';
     }
+
     for (const p of this.pickups) {
       const x = cx(p.x);
       const z = cz(p.z);
-      if (grid[z][x] === '.') grid[z][x] = '?';
+      if (grid[z][x] === '.') grid[z][x] = '+';
     }
-    const top = '+-' + '-'.repeat(COLS) + '-+';
-    this.radarEl.textContent = top + '\n|' + grid.map(r => r.join('')).join('|\n|') + '|\n' + top;
+
+    // Marco con el punto cardinal "N" fijo arriba
+    const border = ('+' + '-'.repeat(COLS) + '+').split('');
+    border[Math.floor(border.length / 2)] = 'N';
+    const top = border.join('');
+    const bottom = '+' + '-'.repeat(COLS) + '+';
+
+    // Brújula: rumbo actual
+    this.radarEl.classList.toggle('boss-alert', bossAlive);
+    this.radarEl.textContent = top + '\n|' + grid.map(r => r.join('')).join('|\n|') + '|\n' + bottom + '\nRUMBO: ' + this.headingName();
+  }
+
+  headingName() {
+    const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
+    const ang = Math.atan2(fx, -fz) * 180 / Math.PI;
+    const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+    return dirs[Math.round(((ang + 360) % 360) / 45) % 8];
   }
 
   /* --------------------------- Cara clásica DOOM --------------------------- */

@@ -4,6 +4,21 @@ Todas las fechas están en formato local (GMT-6).
 
 ---
 
+## [2026-08-18 11:30] — Radar/minimapa mejorado
+
+### Mejorado
+- **Flecha de orientación**: el jugador ya no es un `@` fijo, ahora se muestra `^ v < >` según hacia dónde mires (para navegar).
+- **Brújula**: el punto cardinal `N` fijo arriba del marco + línea `RUMBO:` con el rumbo actual en 8 direcciones (N, NE, E, SE, S, SO, O, NO).
+- **Símbolos por tipo de enemigo**: `!`/`*` jefe, `V` volador, `A` arquero, `W` brujo, `E` demonios cuerpo a cuerpo.
+- **Jefe parpadeante**: el marcador del jefe parpadea y todo el radar pulsa en rojo (clase `boss-alert`) mientras el jefe esté vivo.
+- Marco corregido (antes era 2 caracteres más ancho que la rejilla) y caja con fondo/borde más visibles.
+
+### Archivos modificados
+- `js/game.js` (`updateRadar`, `headingName`)
+- `style.css` (`#radar`, `#radar.boss-alert`, `@keyframes radarPulse`)
+
+---
+
 ## [2026-08-18 11:00] — Salto con ESPACIO
 
 ### Añadido
