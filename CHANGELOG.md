@@ -4,6 +4,24 @@ Todas las fechas están en formato local (GMT-6).
 
 ---
 
+## [2026-08-18 12:00] — Radar circular estilo Halo (con puntos) + 3 modos
+
+### Añadido
+- **Radar circular de `<canvas>`** (estilo Halo): círculo oscuro con borde, jugador como flecha en el centro, **enemigos como puntos rojos**, jefe como punto rojo grande parpadeante, botiquines como puntos verdes, **barrido giratorio** y marca del norte.
+- **Alcance limitado**: solo se muestran los contactos dentro de ~18 unidades (cortados al borde del círculo), mucho más legible que el ASCII.
+- **Tres modos** alternables con la tecla **M** o el comando de consola `radar <ascii|frente|norte>`:
+  - `frente` (por defecto): el radar rota con tu vista, el frente siempre arriba.
+  - `norte`: el norte siempre arriba, el jugador rota.
+  - `ascii`: el radar de caracteres de antes (opcional).
+- El `@`/`E`/`V`/`A`/`W`/`!` ASCII se conserva en el modo ASCII.
+
+### Archivos modificados
+- `js/game.js` (`renderRadarCircle`, `renderRadarAscii`, `cycleRadar`, tecla `M`, comando `radar`, `updateRadar` por fotograma)
+- `index.html` (`<canvas id="radar">` + `<pre id="radarAscii">`)
+- `style.css` (estilos del radar circular y del modo ASCII)
+
+---
+
 ## [2026-08-18 11:30] — Radar/minimapa mejorado
 
 ### Mejorado

@@ -398,8 +398,32 @@ html, body {
   letter-spacing: 1px;
 }
 
-/* ---------- Radar ASCII ---------- */
+/* ---------- Radar circular (Halo) ---------- */
 #radar {
+  position: absolute;
+  top: 66px;
+  right: 16px;
+  margin: 0;
+  width: 136px;
+  height: 136px;
+  border: 1px solid #b83020;
+  border-radius: 50%;
+  box-shadow: 0 0 18px rgba(200, 30, 20, 0.45);
+}
+
+/* Parpadeo cuando hay un jefe vivo */
+#radar.boss-alert {
+  animation: radarPulse 0.5s steps(2) infinite;
+}
+@keyframes radarPulse {
+  50% {
+    border-color: #ff2a1a;
+    box-shadow: 0 0 26px rgba(255, 40, 20, 0.8);
+  }
+}
+
+/* ---------- Radar ASCII (modo opcional) ---------- */
+#radarAscii {
   position: absolute;
   top: 66px;
   right: 16px;
@@ -415,17 +439,8 @@ html, body {
   border-radius: 3px;
   box-shadow: 0 0 12px rgba(200, 30, 20, 0.35), inset 0 0 10px rgba(0, 0, 0, 0.6);
 }
-
-/* Parpadeo cuando hay un jefe vivo */
-#radar.boss-alert {
+#radarAscii.boss-alert {
   animation: radarPulse 0.5s steps(2) infinite;
-}
-@keyframes radarPulse {
-  50% {
-    border-color: #ff2a1a;
-    box-shadow: 0 0 20px rgba(255, 40, 20, 0.75), inset 0 0 10px rgba(0, 0, 0, 0.6);
-    color: #ffd0a0;
-  }
 }
 
 /* ---------- Cara clásica DOOM ---------- */

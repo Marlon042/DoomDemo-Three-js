@@ -79,6 +79,10 @@ export class Game {
     this.faceEl = document.getElementById('face');
     this.faceCtx = this.faceEl.getContext('2d');
     this.radarEl = document.getElementById('radar');
+    this.radarCtx = this.radarEl.getContext('2d');
+    this.radarAsciiEl = document.getElementById('radarAscii');
+    // 0 = ASCII, 1 = circular (frente arriba), 2 = circular (norte fijo)
+    this.radarMode = 1;
     this.radarBlink = 0;
     this.consoleEl = document.getElementById('console');
     this.consoleOutEl = document.getElementById('consoleOut');
@@ -400,6 +404,7 @@ export class Game {
       }
       this.keys[e.code] = true;
       if (e.code === 'Space' && this.state === 'playing') this.tryJump();
+      if (e.code === 'KeyM' && this.state === 'playing') this.cycleRadar();
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     });
     document.addEventListener('keyup', e => { this.keys[e.code] = false; });
@@ -545,6 +550,7 @@ export class Game {
     if (this.faceFlashT > 0) this.faceFlashT = Math.max(0, this.faceFlashT - dt);
     if (this.invulnT > 0) this.invulnT = Math.max(0, this.invulnT - dt);
     this.drawFace();
+    this.updateRadar(dt);
 
     const camX = this.player.x;
     const camZ = this.player.z;
@@ -598,11 +604,24 @@ export class Game {
     const mm = String(Math.floor(secs / 60)).padStart(2, '0');
     const ss = String(secs % 60).padStart(2, '0');
     document.getElementById('stTime').textContent = mm + ':' + ss;
-    this.updateRadar();
   }
 
-  /* --------------------------- Radar ASCII --------------------------- */
+  /* --------------------------- Radar --------------------------- */
+  cycleRadar() {
+    this.radarMode = (this.radarMode + 1) % 3;
+    this.radarAsciiEl.classList.toggle('hidden', this.radarMode !== 0);
+    this.radarEl.style.display = this.radarMode === 0 ? 'none' : 'block';
+    this.log('RADAR: ' + (this.radarMode === 0 ? 'ASCII' : this.radarMode === 1 ? 'CIRCULAR (FRENTE ARRIBA)' : 'CIRCULAR (NORTE FIJO)'));
+  }
+
   updateRadar() {
+    this.radarAsciiEl.classList.toggle('hidden', this.radarMode !== 0);
+    this.radarEl.style.display = this.radarMode === 0 ? 'none' : 'block';
+    if (this.radarMode === 0) this.renderRadarAscii();
+    else this.renderRadarCircle();
+  }
+
+  renderRadarAscii() {
     const COLS = 17, ROWS = 11;
     const b = this.bounds;
     const grid = [];
@@ -645,8 +664,117 @@ export class Game {
     const bottom = '+' + '-'.repeat(COLS) + '+';
 
     // Brújula: rumbo actual
+    const boss = this.enemies.some(e => !e.dying && e.isBoss);
+    this.radarAsciiEl.classList.toggle('boss-alert', boss);
+    this.radarAsciiEl.textContent = top + '\n|' + grid.map(r => r.join('')).join('|\n|') + '|\n' + bottom + '\nRUMBO: ' + this.headingName();
+  }
+
+  // Radar circular estilo Halo: jugador en el centro, contactos como puntos
+  renderRadarCircle() {
+    const c = this.radarCtx;
+    const S = this.radarEl.width;          // 136
+    const cx = S / 2, cy = S / 2;
+    const R = S / 2 - 4;                    // radio del círculo
+    const RANGE = 18;                       // unidades de mundo visibles
+    const t = this.clock.elapsedTime;
+
+    c.clearRect(0, 0, S, S);
+
+    // Círculo de fondo
+    c.beginPath();
+    c.arc(cx, cy, R, 0, Math.PI * 2);
+    c.fillStyle = 'rgba(8, 2, 2, 0.78)';
+    c.fill();
+    c.lineWidth = 1.5;
+    c.strokeStyle = '#b83020';
+    c.stroke();
+
+    const yaw = this.radarMode === 2 ? 0 : this.yaw; // norte fijo: yaw=0
+    const cyw = Math.cos(yaw), syw = Math.sin(yaw);
+    const scale = R / RANGE;
+
+    // Barrido de radar (línea que gira)
+    const sweep = t * 2.2 + (this.radarMode === 2 ? 0 : this.yaw);
+    c.beginPath();
+    c.moveTo(cx, cy);
+    c.lineTo(cx + Math.sin(sweep) * R, cy - Math.cos(sweep) * R);
+    c.strokeStyle = 'rgba(255, 90, 40, 0.28)';
+    c.lineWidth = 1;
+    c.stroke();
+
+    // Marca del norte
+    c.save();
+    c.translate(cx, cy);
+    const nAngle = this.radarMode === 2 ? 0 : Math.atan2(-syw, -cyw);
+    c.rotate(nAngle);
+    c.fillStyle = 'rgba(255, 200, 120, 0.9)';
+    c.font = '10px monospace';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText('N', 0, -(R - 6));
+    c.restore();
+
+    // Proyección de un punto del mundo al radar
+    const proj = (wx, wz) => {
+      const dx = wx - this.player.x;
+      const dz = wz - this.player.z;
+      const px = (dx * cyw - dz * syw) * scale;
+      const py = (dx * syw + dz * cyw) * scale;
+      const d = Math.hypot(px, py);
+      if (d > R) return null;
+      return { x: cx + px, y: cy + py, d };
+    };
+
+    // Contactos
+    this.radarBlink ^= 1;
+    const bossAlive = this.enemies.some(e => !e.dying && e.isBoss);
+
+    for (const e of this.enemies) {
+      if (e.dying) continue;
+      const p = proj(e.group.position.x, e.group.position.z);
+      if (!p) continue;
+      c.beginPath();
+      if (e.isBoss) {
+        c.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+        c.fillStyle = this.radarBlink ? '#ff2a1a' : '#ff8a3a';
+        c.fill();
+        c.lineWidth = 1;
+        c.strokeStyle = '#fff';
+        c.stroke();
+      } else {
+        c.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
+        c.fillStyle = '#ff3a2a';
+        c.fill();
+      }
+    }
+
+    for (const pk of this.pickups) {
+      const p = proj(pk.x, pk.z);
+      if (!p) continue;
+      c.beginPath();
+      c.arc(p.x, p.y, 2, 0, Math.PI * 2);
+      c.fillStyle = '#3aff5a';
+      c.fill();
+    }
+
+    // Flecha del jugador en el centro
+    c.save();
+    c.translate(cx, cy);
+    const arrowRot = this.radarMode === 2 ? Math.atan2(-Math.sin(this.yaw), Math.cos(this.yaw)) : 0;
+    c.rotate(arrowRot);
+    c.beginPath();
+    c.moveTo(0, -6);
+    c.lineTo(-4, 5);
+    c.lineTo(4, 5);
+    c.closePath();
+    c.fillStyle = '#fff';
+    c.fill();
+    c.strokeStyle = '#333';
+    c.lineWidth = 1;
+    c.stroke();
+    c.restore();
+
     this.radarEl.classList.toggle('boss-alert', bossAlive);
-    this.radarEl.textContent = top + '\n|' + grid.map(r => r.join('')).join('|\n|') + '|\n' + bottom + '\nRUMBO: ' + this.headingName();
   }
 
   headingName() {
@@ -848,7 +976,15 @@ export class Game {
 
     switch (cmd) {
       case 'help':
-        this.consoleOut('COMANDOS: help · version · god · hp <0-100> · weapon <0-3 o nombre> · level · coords · killall · boss · cls');
+        this.consoleOut('COMANDOS: help · version · god · hp <0-100> · weapon <0-3 o nombre> · level · coords · killall · boss · radar <ascii|frente|norte> · cls');
+        break;
+      case 'radar':
+        if (arg === 'ascii') this.radarMode = 0;
+        else if (arg === 'norte') this.radarMode = 2;
+        else this.radarMode = 1;
+        this.radarAsciiEl.classList.toggle('hidden', this.radarMode !== 0);
+        this.radarEl.style.display = this.radarMode === 0 ? 'none' : 'block';
+        this.consoleOut('RADAR: ' + (this.radarMode === 0 ? 'ASCII' : this.radarMode === 1 ? 'CIRCULAR (FRENTE ARRIBA)' : 'CIRCULAR (NORTE FIJO)'));
         break;
       case 'version':
         this.consoleOut('DOOM.EXE v2.0 — TERMINAL DEL INFIERNO');
