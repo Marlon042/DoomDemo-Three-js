@@ -398,6 +398,31 @@ export class Sfx {
     o.start(t); o.stop(t + 0.18);
   }
 
+  // Muerte del jugador: grave y retumbante
+  death() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(160, t);
+    o.frequency.exponentialRampToValueAtTime(45, t + 0.6);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.5, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
+    o.connect(g).connect(this.ctx.destination);
+    o.start(t); o.stop(t + 0.75);
+
+    const o2 = this.ctx.createOscillator();
+    o2.type = 'square';
+    o2.frequency.setValueAtTime(70, t);
+    o2.frequency.exponentialRampToValueAtTime(30, t + 0.5);
+    const g2 = this.ctx.createGain();
+    g2.gain.setValueAtTime(0.18, t);
+    g2.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+    o2.connect(g2).connect(this.ctx.destination);
+    o2.start(t); o2.stop(t + 0.6);
+  }
+
   // Orbe destruido: pop corto
   orbPop() {
     if (!this.ctx) return;

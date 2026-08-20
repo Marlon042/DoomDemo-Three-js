@@ -911,6 +911,7 @@ export class Game {
       this.gameOver(false);
       return;
     }
+    this.showLifeLost();
     this.health = 100;
     this.invulnT = 1.5;
     this.killStreak = 0;
@@ -928,6 +929,29 @@ export class Game {
     dmg.classList.add('flash');
     setTimeout(() => dmg.classList.remove('flash'), 120);
     this.updateHUD();
+  }
+
+  // Combo visual + sonoro al perder una vida (respawneo)
+  showLifeLost() {
+    const df = document.getElementById('deathFlash');
+    df.classList.add('flash');
+    setTimeout(() => df.classList.remove('flash'), 520);
+
+    const msg = document.getElementById('deathMsg');
+    document.getElementById('deathMsgTitle').textContent = '¡HAS CAÍDO!';
+    document.getElementById('deathMsgSub').textContent = 'VIDAS RESTANTES: ' + this.lives + '/' + this.maxLives;
+    msg.classList.remove('hidden');
+    msg.classList.add('show');
+    setTimeout(() => {
+      msg.classList.remove('show');
+      msg.classList.add('hidden');
+    }, 1650);
+
+    const lives = document.getElementById('lives');
+    lives.classList.add('pulse');
+    setTimeout(() => lives.classList.remove('pulse'), 920);
+
+    this.sfx.death();
   }
 
   /* --------------------------- Consola interactiva --------------------------- */

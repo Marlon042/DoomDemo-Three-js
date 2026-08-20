@@ -334,6 +334,69 @@ html, body {
   opacity: 1;
 }
 
+/* Destello rojo a pantalla completa al perder una vida */
+#deathFlash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, rgba(120, 0, 0, 0.18), rgba(200, 0, 0, 0.75));
+  opacity: 0;
+  pointer-events: none;
+}
+
+#deathFlash.flash {
+  animation: deathflash 0.5s ease-out forwards;
+}
+@keyframes deathflash {
+  0% { opacity: 0; }
+  18% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* Mensaje grande centrado al perder una vida */
+#deathMsg {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+}
+#deathMsg.show {
+  animation: deathmsg 1.6s ease-out forwards;
+}
+#deathMsgTitle {
+  font-size: 46px;
+  font-weight: 900;
+  color: #ff3020;
+  letter-spacing: 4px;
+  text-shadow: 0 0 22px rgba(255, 40, 20, 0.9), 0 0 46px rgba(255, 20, 10, 0.6);
+}
+#deathMsgSub {
+  margin-top: 10px;
+  font-size: 19px;
+  color: #ffd0a0;
+  letter-spacing: 2px;
+  text-shadow: 0 0 12px rgba(255, 60, 20, 0.75);
+}
+@keyframes deathmsg {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.55); }
+  12% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+  22% { transform: translate(-50%, -50%) scale(1); }
+  72% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* Contador de vidas que pulsa al perder una */
+#lives.pulse .pent {
+  animation: pentPulse 0.9s ease-out;
+}
+@keyframes pentPulse {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.6); filter: drop-shadow(0 0 12px rgba(255, 60, 20, 1)); }
+  100% { transform: scale(1); }
+}
+
 #lightflash {
   position: absolute;
   inset: 0;

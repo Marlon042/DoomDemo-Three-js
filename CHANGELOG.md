@@ -4,6 +4,22 @@ Todas las fechas están en formato local (GMT-6).
 
 ---
 
+## [2026-08-18 12:30] — Combo visual al perder una vida
+
+### Añadido
+- **Mensaje grande centrado** `¡HAS CAÍDO!` con `VIDAS RESTANTES: x/3` que aparece, pulsa y se desvanece al perder una vida (respawn).
+- **Destello rojo a pantalla completa** al morir.
+- **Sonido grave y retumbante** (`sfx.death`).
+- **Contador de vidas que pulsa** en la barra superior.
+
+### Archivos modificados
+- `js/game.js` (`showLifeLost`, llamada en `onPlayerDeath`)
+- `js/sfx.js` (`death`)
+- `index.html` (`#deathFlash`, `#deathMsg`)
+- `style.css` (`#deathFlash`, `#deathMsg`, `#lives.pulse`)
+
+---
+
 ## [2026-08-18 12:00] — Radar circular estilo Halo (con puntos) + 3 modos
 
 ### Añadido
