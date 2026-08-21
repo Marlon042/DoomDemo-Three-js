@@ -14,6 +14,12 @@ html, body {
   user-select: none;
 }
 
+/* Sin cursor del sistema mientras se juega */
+body.hide-cursor,
+body.hide-cursor * {
+  cursor: none !important;
+}
+
 #game {
   position: fixed;
   inset: 0;

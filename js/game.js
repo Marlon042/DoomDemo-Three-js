@@ -422,6 +422,12 @@ export class Game {
     });
 
     document.addEventListener('mousedown', e => {
+      // Sin pointer lock el cursor aparece y la vista falla: re-bloquear con este clic
+      if (this.state === 'playing' && !this.consoleOpen && document.pointerLockElement !== this.renderer.domElement) {
+        e.preventDefault();
+        this.requestLock();
+        return;
+      }
       if (this.state !== 'playing' || this.consoleOpen) return;
       if (e.button === 2) { this.startAim(); return; }
       if (e.button !== 0) return;
@@ -447,10 +453,22 @@ export class Game {
 
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === this.renderer.domElement;
+      this.pointerLocked = locked;
       if (!locked && this.state === 'playing' && !this.consoleOpen) {
         this.state = 'paused';
         this.firing = false;
         document.getElementById('pause').classList.remove('hidden');
+      }
+    });
+
+    // Chrome bloquea re-adquirir el lock ~1s tras perderlo: reintento automático
+    document.addEventListener('pointerlockerror', () => {
+      if (this.state === 'playing' && !this.consoleOpen) {
+        setTimeout(() => {
+          if (this.state === 'playing' && !this.consoleOpen && document.pointerLockElement !== this.renderer.domElement) {
+            this.requestLock();
+          }
+        }, 1300);
       }
     });
 
@@ -558,6 +576,8 @@ export class Game {
     if (this.faceFlashT > 0) this.faceFlashT = Math.max(0, this.faceFlashT - dt);
     if (this.invulnT > 0) this.invulnT = Math.max(0, this.invulnT - dt);
     this.drawFace();
+    // Oculta el cursor del sistema mientras se juega (seguro aunque falte el pointer lock)
+    document.body.classList.toggle('hide-cursor', this.state === 'playing' && !this.consoleOpen);
     this.updateRadar(dt);
 
     const camX = this.player.x;
@@ -1180,10 +1200,14 @@ export class Game {
     const y = e.flyY; // nacen desde el cuerpo del dragón (en vuelo)
     const turn = e.enraged ? 6 : 4;
     const n = e.enraged ? 7 : 5;
-    const spread = e.enraged ? 0.2 : 0.16;
     const half = Math.floor(n / 2);
+    // Abanico separado: cada orbe sale de un punto lateral distinto
+    // para que se vean como orbes individuales y no como uno solo
     for (let i = -half; i <= half; i++) {
-      this.shootFireball(e.x, e.z, base + i * spread, y, turn, true);
+      const off = i * 1.1;
+      const px = e.x - Math.sin(base) * off;
+      const pz = e.z + Math.cos(base) * off;
+      this.shootFireball(px, pz, base + i * 0.06, y, turn, true);
     }
     this.sfx.dragonRoar();
   }
@@ -1196,7 +1220,10 @@ export class Game {
     const n = 5;
     const half = Math.floor(n / 2);
     for (let i = -half; i <= half; i++) {
-      this.shootFireball(e.x, e.z, base + i * 0.18, 1.6, 5, true);
+      const off = i * 0.85;
+      const px = e.x - Math.sin(base) * off;
+      const pz = e.z + Math.cos(base) * off;
+      this.shootFireball(px, pz, base + i * 0.08, 1.6, 5, true);
     }
   }
 

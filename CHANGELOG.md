@@ -4,6 +4,31 @@ Todas las fechas están en formato local (GMT-6).
 
 ---
 
+## [2026-08-21 02:30] — Arreglo: los orbes del dragón se veían como uno solo
+
+### Arreglado
+- **Orbes separados en abanico**: antes todos los orbes nacían del mismo punto con un ángulo mínimo y, al ser teledirigidos, convergían en una sola bola. Ahora cada orbe sale desde su propio punto lateral (separación de 1.1 unidades en el dragón, 0.85 en el ogro) formando una fila/abanico visible.
+- Aplicado al **dragón** (5 orbes normal, 7 enrage) y también al **ogro** enrage (5), que tenía el mismo defecto visual.
+
+### Archivos modificados
+- `js/game.js` (`dragonBreath`, `ogreOrbs`)
+
+---
+
+## [2026-08-21 02:00] — Arreglo: cursor visible tras usar la mira
+
+### Arreglado
+- **Cursor "flecha" que aparecía al soltar la mira**: cuando el navegador perdía el *pointer lock* (alternar clic derecho/izquierdo rápido), Chrome impone ~1 s de enfriamiento y el re-bloqueo fallaba en silencio, dejando el juego "playing" sin lock (cursor visible y vista errática hasta pausar manualmente).
+  - Ahora **cualquier clic durante el juego sin lock vuelve a bloquear el puntero** automáticamente.
+  - Si `requestPointerLock` falla, se **reintenta solo** a los 1.3 s (`pointerlockerror`).
+  - El cursor del sistema se **oculta por CSS** mientras se juega (seguro aunque falte el lock) y reaparece en menús/pausa.
+
+### Archivos modificados
+- `js/game.js` (re-lock en clic, reintento con `pointerlockerror`, clase `hide-cursor`)
+- `style.css` (`body.hide-cursor`)
+
+---
+
 ## [2026-08-21 01:30] — Nueva arma: rifle de francotirador con mira y headshots
 
 ### Añadido
