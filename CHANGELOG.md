@@ -4,6 +4,18 @@ Todas las fechas están en formato local (GMT-6).
 
 ---
 
+## [2026-08-21 00:30] — Sonidos de pasos del jugador
+
+### Añadido
+- **Pasos del jugador** (`sfx.step`): golpecito sordo y corto con tono aleatorio para que no se sienta repetitivo.
+- Suena solo al **caminar/correr en el suelo**: cadencia más rápida al correr (0.3 s) que caminando (0.42 s), y silencio al estar quieto o en el aire (saltando).
+
+### Archivos modificados
+- `js/game.js` (temporizador de pasos en `updatePlayer`)
+- `js/sfx.js` (`step`)
+
+---
+
 ## [2026-08-20 23:00] — Rendimiento: menos partículas al explotar los orbes
 
 ### Mejorado

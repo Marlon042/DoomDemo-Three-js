@@ -84,6 +84,7 @@ export class Game {
     // 0 = ASCII, 1 = circular (frente arriba), 2 = circular (norte fijo)
     this.radarMode = 1;
     this.radarBlink = 0;
+    this.stepT = 0;
     this.consoleEl = document.getElementById('console');
     this.consoleOutEl = document.getElementById('consoleOut');
     this.consoleInput = document.getElementById('consoleCmd');
@@ -867,6 +868,17 @@ export class Game {
     }
     this.player.vx = dt > 0 ? (this.player.x - px0) / dt : 0;
     this.player.vz = dt > 0 ? (this.player.z - pz0) / dt : 0;
+
+    // Pasos: suenan solo al caminar/correr en el suelo
+    if (this.moving && this.player.grounded) {
+      this.stepT -= dt;
+      if (this.stepT <= 0) {
+        this.sfx.step();
+        this.stepT = speed > 6 ? 0.3 : 0.42;
+      }
+    } else {
+      this.stepT = 0.12; // el primer paso suena casi al empezar a moverse
+    }
   }
 
   tryJump() {

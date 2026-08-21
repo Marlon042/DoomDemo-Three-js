@@ -398,6 +398,21 @@ export class Sfx {
     o.start(t); o.stop(t + 0.18);
   }
 
+  // Paso del jugador: golpecito sordo y corto
+  step() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(90 + Math.random() * 30, t);
+    o.frequency.exponentialRampToValueAtTime(45, t + 0.07);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.09, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+    o.connect(g).connect(this.ctx.destination);
+    o.start(t); o.stop(t + 0.1);
+  }
+
   // Muerte del jugador: grave y retumbante
   death() {
     if (!this.ctx) return;
