@@ -4,6 +4,20 @@ Todas las fechas están en formato local (GMT-6).
 
 ---
 
+## [2026-08-21 04:40] — Móvil: inicio en pantalla horizontal
+
+### Añadido
+- **Orientación horizontal al jugar en móvil**:
+  - Al pulsar `JUGAR` en un dispositivo táctil se pide **pantalla completa + bloqueo landscape** (`screen.orientation.lock`, funciona en Android).
+  - Si el navegador no lo permite (iOS/Safari), un **aviso a pantalla completa** (`#rotateHint`) con icono animado pide girar el dispositivo — visible solo cuando hay toque + orientación vertical; desaparece solo al girar.
+
+### Archivos modificados
+- `js/game.js` (`tryLandscape` llamado desde `startGame`)
+- `index.html` (`#rotateHint`)
+- `style.css` (reglas del aviso, media query de orientación)
+
+---
+
 ## [2026-08-21 04:00] — Soporte móvil: controles táctiles e interfaz responsive
 
 ### Añadido

@@ -575,7 +575,20 @@ export class Game {
     this.resetGame(idx);
     this.state = 'playing';
     this.firing = false;
+    if (this.isTouch) this.tryLandscape();
     this.requestLock();
+  }
+
+  // En móvil: pantalla completa + bloqueo horizontal (Android).
+  // Si el navegador no lo permite (iOS), el aviso #rotateHint pide girar.
+  tryLandscape() {
+    try {
+      const el = document.documentElement;
+      const fs = el.requestFullscreen ? el.requestFullscreen() : Promise.resolve();
+      Promise.resolve(fs).then(() => {
+        if (screen.orientation && screen.orientation.lock) return screen.orientation.lock('landscape');
+      }).catch(() => { /* iOS y otros: queda el aviso de girar */ });
+    } catch (err) { /* noop */ }
   }
 
   resume() {
