@@ -4,6 +4,22 @@ Todas las fechas están en formato local (GMT-6).
 
 ---
 
+## [2026-08-21 04:00] — Soporte móvil: controles táctiles e interfaz responsive
+
+### Añadido
+- **Detección automática de dispositivo táctil** (`ontouchstart`/`maxTouchPoints`): en móviles/tablets se muestra una interfaz propia y se omite el pointer lock (no existe ahí).
+- **Joystick virtual** (mitad izquierda de la pantalla): aparece donde tocas, con base y perilla; alimenta el movimiento con magnitud analógica.
+- **Mirar arrastrando**: arrastrar el dedo por la mitad derecha rota la cámara.
+- **Botones táctiles**: `FUEGO` (mantiene para automáticas y carga del PRL), `SALTO`, `ARMA` (cicla armas), `MIRA` (zoom del francotirador) y `II` pausa — necesaria porque no hay tecla Esc en móvil.
+- **HUD responsive**: media queries para pantallas pequeñas — radar y cara reducidos/reubicados, barra superior compacta, log reubicado sobre los controles, hint oculto, mensajes y consola escalados. Anti-zoom (`user-scalable=no`) y `touch-action: none`.
+
+### Archivos modificados
+- `js/game.js` (detección táctil, `bindTouchControls`, `firePress`/`fireRelease`/`pauseGame` compartidos, joystick en `updatePlayer`)
+- `index.html` (meta viewport, `#touchUI`)
+- `style.css` (joystick, botones `.tbtn`, media queries)
+
+---
+
 ## [2026-08-21 03:00] — Ataque del dragón mejorado: ráfagas, arco y serpenteo
 
 ### Mejorado

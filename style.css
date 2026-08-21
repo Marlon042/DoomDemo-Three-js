@@ -12,6 +12,8 @@ html, body {
   font-family: 'Consolas', 'Courier New', monospace;
   color: #ff5544;
   user-select: none;
+  touch-action: none;
+  overscroll-behavior: none;
 }
 
 /* Sin cursor del sistema mientras se juega */
@@ -19,6 +21,77 @@ body.hide-cursor,
 body.hide-cursor * {
   cursor: none !important;
 }
+
+/* ---------- Controles táctiles (móvil) ---------- */
+#touchUI {
+  display: none;
+}
+body.touch #touchUI {
+  display: block;
+}
+
+#joyBase {
+  position: fixed;
+  left: 40px;
+  bottom: 60px;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 90, 50, 0.55);
+  background: rgba(20, 4, 2, 0.35);
+  opacity: 0;
+  transition: opacity 0.15s;
+  pointer-events: none;
+  z-index: 6;
+}
+#joyBase.active {
+  opacity: 1;
+}
+#joyKnob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 52px;
+  height: 52px;
+  margin-left: -26px;
+  margin-top: -26px;
+  border-radius: 50%;
+  background: rgba(255, 70, 40, 0.5);
+  border: 2px solid rgba(255, 140, 100, 0.8);
+}
+
+.tbtn {
+  position: fixed;
+  z-index: 6;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: rgba(30, 6, 3, 0.55);
+  border: 2px solid rgba(255, 90, 50, 0.65);
+  color: #ffb49e;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  touch-action: none;
+}
+.tbtn:active {
+  background: rgba(255, 70, 40, 0.45);
+}
+.tbtn.small {
+  width: 58px;
+  height: 58px;
+  font-size: 11px;
+}
+#btnFire { right: 24px; bottom: 56px; }
+#btnJump { right: 122px; bottom: 34px; }
+#btnSwap { right: 36px; bottom: 158px; }
+#btnAim { right: 130px; bottom: 136px; }
+#btnPauseM { right: 12px; top: 10px; }
 
 #game {
   position: fixed;
@@ -672,4 +745,49 @@ body.hide-cursor * {
   background: rgba(20, 2, 2, 0.7);
   text-align: left;
   white-space: pre-wrap;
+}
+/* ---------- Responsive: pantallas pequenas / moviles ---------- */
+@media (max-width: 860px) {
+  #topbar {
+    padding: 4px 8px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .stat { font-size: 11px; }
+  #sysstats { font-size: 9px; }
+  #hint { display: none; }
+  #log {
+    width: 46vw;
+    font-size: 10px;
+    bottom: 170px;
+  }
+  #radar {
+    width: 92px;
+    height: 92px;
+    top: 52px;
+    right: 10px;
+  }
+  #radarAscii {
+    font-size: 7px;
+    top: 52px;
+    right: 10px;
+  }
+  #faceWrap {
+    transform: scale(0.72);
+    transform-origin: top left;
+    left: 8px;
+    top: 52px;
+  }
+  #bossbar {
+    top: 44px;
+    width: 70vw;
+  }
+  #deathMsgTitle { font-size: 28px; letter-spacing: 2px; }
+  #deathMsgSub { font-size: 13px; }
+  #console { width: 96vw; }
+}
+
+@media (max-width: 480px) and (orientation: portrait) {
+  #topbar .stat { font-size: 9px; }
+  #log { width: 60vw; bottom: 200px; }
 }

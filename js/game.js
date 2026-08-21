@@ -89,6 +89,10 @@ export class Game {
     this.stepT = 0;
     this.aiming = false;
     this.baseFov = this.camera.fov;
+    // Móvil / tablet: controles táctiles en lugar de teclado y puntero
+    this.isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+    if (this.isTouch) document.body.classList.add('touch');
+    this.joyVec = null;
     this.consoleEl = document.getElementById('console');
     this.consoleOutEl = document.getElementById('consoleOut');
     this.consoleInput = document.getElementById('consoleCmd');
@@ -426,7 +430,7 @@ export class Game {
 
     document.addEventListener('mousedown', e => {
       // Sin pointer lock el cursor aparece y la vista falla: re-bloquear con este clic
-      if (this.state === 'playing' && !this.consoleOpen && document.pointerLockElement !== this.renderer.domElement) {
+      if (this.state === 'playing' && !this.consoleOpen && !this.isTouch && document.pointerLockElement !== this.renderer.domElement) {
         e.preventDefault();
         this.requestLock();
         return;
@@ -434,10 +438,7 @@ export class Game {
       if (this.state !== 'playing' || this.consoleOpen) return;
       if (e.button === 2) { this.startAim(); return; }
       if (e.button !== 0) return;
-      this.firing = true;
-      const w = this.weapons[this.currentWeapon];
-      if (w.prl) this.startPRLCharge();
-      else if (!w.auto) this.shoot();
+      this.firePress();
     });
 
     document.addEventListener('mouseup', e => {
@@ -457,10 +458,8 @@ export class Game {
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === this.renderer.domElement;
       this.pointerLocked = locked;
-      if (!locked && this.state === 'playing' && !this.consoleOpen) {
-        this.state = 'paused';
-        this.firing = false;
-        document.getElementById('pause').classList.remove('hidden');
+      if (!locked && this.state === 'playing' && !this.consoleOpen && !this.isTouch) {
+        this.pauseGame();
       }
     });
 
@@ -475,9 +474,91 @@ export class Game {
       }
     });
 
-    document.addEventListener('contextmenu', e => e.preventDefault());
+        document.addEventListener('contextmenu', e => e.preventDefault());
     window.addEventListener('resize', () => this.onResize());
     document.querySelectorAll('.btn').forEach(b => b.addEventListener('click', () => this.sfx.uiBeep()));
+
+    /* --------------------- Controles táctiles (móvil) --------------------- */
+    if (this.isTouch) this.bindTouchControls();
+  }
+
+  bindTouchControls() {
+    const joyBase = document.getElementById('joyBase');
+    const joyKnob = document.getElementById('joyKnob');
+    let joyId = null, lookId = null, joyOrigin = null, lookLast = null;
+
+    const onTargetButton = t => !!(t.target && t.target.closest && t.target.closest('.tbtn'));
+
+    document.addEventListener('touchstart', e => {
+      if (this.state !== 'playing' || this.consoleOpen) return;
+      for (const t of e.changedTouches) {
+        if (onTargetButton(t)) continue; // los botones tienen su propio manejador
+        e.preventDefault();
+        if (t.clientX < window.innerWidth * 0.45 && joyId === null) {
+          // Zona izquierda: joystick virtual con origen donde tocas
+          joyId = t.identifier;
+          joyOrigin = { x: t.clientX, y: t.clientY };
+          joyBase.style.left = (t.clientX - 60) + 'px';
+          joyBase.style.top = (t.clientY - 60) + 'px';
+          joyBase.classList.add('active');
+          joyKnob.style.transform = 'translate(0px, 0px)';
+        } else if (lookId === null) {
+          // Zona derecha: arrastrar para mirar
+          lookId = t.identifier;
+          lookLast = { x: t.clientX, y: t.clientY };
+        }
+      }
+    }, { passive: false });
+
+    document.addEventListener('touchmove', e => {
+      if (this.state !== 'playing' || this.consoleOpen) return;
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyId) {
+          e.preventDefault();
+          const dx = t.clientX - joyOrigin.x;
+          const dy = t.clientY - joyOrigin.y;
+          const max = 48; // radio del joystick
+          const len = Math.hypot(dx, dy) || 1;
+          const cl = Math.min(len, max);
+          const nx = dx / len * cl, ny = dy / len * cl;
+          joyKnob.style.transform = `translate(${nx}px, ${ny}px)`;
+          this.joyVec = { x: nx / max, z: ny / max };
+        } else if (t.identifier === lookId) {
+          e.preventDefault();
+          this.yaw -= (t.clientX - lookLast.x) * 0.006;
+          this.pitch -= (t.clientY - lookLast.y) * 0.006;
+          this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch));
+          lookLast = { x: t.clientX, y: t.clientY };
+        }
+      }
+    }, { passive: false });
+
+    const endTouch = e => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyId) {
+          joyId = null;
+          this.joyVec = null;
+          joyBase.classList.remove('active');
+        } else if (t.identifier === lookId) {
+          lookId = null;
+        }
+      }
+    };
+    document.addEventListener('touchend', endTouch);
+    document.addEventListener('touchcancel', endTouch);
+
+    // Botones
+    const bindBtn = (id, start, end) => {
+      const el = document.getElementById(id);
+      el.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); if (this.state === 'playing' && !this.consoleOpen) start(); }, { passive: false });
+      if (end) el.addEventListener('touchend', e => { e.preventDefault(); e.stopPropagation(); end(); }, { passive: false });
+    };
+
+    bindBtn('btnFire', () => this.firePress(), () => this.fireRelease());
+    bindBtn('btnJump', () => this.tryJump());
+    bindBtn('btnSwap', () => this.switchWeapon((this.currentWeapon + 1) % this.weapons.length));
+    bindBtn('btnAim', () => { if (this.aiming) this.stopAim(); else this.startAim(); });
+    bindBtn('btnPauseM', () => { if (this.state === 'playing') this.pauseGame(); });
   }
 
   startGame() {
@@ -515,8 +596,29 @@ export class Game {
   }
 
   requestLock() {
+    if (this.isTouch) return; // en móvil no hay pointer lock
     try { this.renderer.domElement.requestPointerLock(); }
     catch (err) { /* fallback: se juega sin puntero bloqueado */ }
+  }
+
+  // Disparo (compartido entre ratón y botón táctil)
+  firePress() {
+    this.firing = true;
+    const w = this.weapons[this.currentWeapon];
+    if (w.prl) this.startPRLCharge();
+    else if (!w.auto) this.shoot();
+  }
+
+  fireRelease() {
+    this.firing = false;
+    if (this.weapons[this.currentWeapon].prl) this.releasePRL();
+  }
+
+  pauseGame() {
+    this.stopAim();
+    this.state = 'paused';
+    this.firing = false;
+    document.getElementById('pause').classList.remove('hidden');
   }
 
   /* --------------------------- Selector de nivel --------------------------- */
@@ -882,6 +984,8 @@ export class Game {
     if (this.keys['KeyS'] || this.keys['ArrowDown']) dz += 1;
     if (this.keys['KeyA'] || this.keys['ArrowLeft']) dx -= 1;
     if (this.keys['KeyD'] || this.keys['ArrowRight']) dx += 1;
+    // Joystick virtual (móvil)
+    if (this.joyVec) { dx += this.joyVec.x; dz += this.joyVec.z; }
     this.moving = (dx !== 0 || dz !== 0);
 
     const px0 = this.player.x;
