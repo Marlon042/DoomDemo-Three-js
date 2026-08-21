@@ -5,7 +5,7 @@
 Un juego FPS en 3D en tiempo real, jugable en navegador.
 
 ## 🚀 Demo en vivo
-🔗 **https://tu-juego-en-render.onrender.com**
+🔗 **https://doomdemo.onrender.com/**
 
 ## ▶️ Cómo jugar
 1. Abre el enlace de la demo arriba
@@ -20,7 +20,7 @@ Si quieres correrlo localmente:
 
 ```bash
 # 1. Clonar el repositorio
-git clone https://github.com/TuUsuario/Doom3D-Online.git
+git clone https://github.com/Marlon042/Game.git
 
 # 2. Entrar al directorio
 cd Doom3D-Online

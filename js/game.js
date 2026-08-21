@@ -1737,35 +1737,31 @@ hitFireball(i) {
   // Pequeña explosión visual (sin daño) para orbes destruidos
   // Explosión real (grande): cuando un orbe se destruye
   burstAt(pos) {
+    // Presupuesto de partículas: si ya hay demasiadas, no crear más (evita bajones de FPS)
+    if (this.particles.length > 120) return;
     const p = pos.clone();
     const flash = new THREE.Mesh(this.explosionGeo, this.explosionMat.clone());
     flash.position.copy(p);
-    flash.scale.setScalar(0.6);
+    flash.scale.setScalar(0.06);
     this.scene.add(flash);
     this.particles.push(flash);
 
-    const light = new THREE.PointLight(0xff8833, 9, 16, 2);
-    light.position.copy(p);
-    this.scene.add(light);
-    this.explosionLights.push({ mesh: light, t: 0 });
-
-    for (let i = 0; i < 22; i++) {
-      const m = new THREE.Mesh(this.particleGeo, this.particleMat.clone());
-      m.position.copy(p);
-      const a = Math.random() * Math.PI * 2;
-      const b = Math.random() * Math.PI - Math.PI / 2;
-      const sp = 3.5 + Math.random() * 6;
-      m.userData = {
-        vel: new THREE.Vector3(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)).multiplyScalar(sp),
-        life: 0.45 + Math.random() * 0.35,
-      };
-      this.scene.add(m);
-      this.particles.push(m);
-    }
+    // Sin PointLight: con MeshBasicMaterial las luces no afectan nada y
+    // añadirlas/quitarlas recompila shaders (tirones de FPS)
+    const m = new THREE.Mesh(this.particleGeo, this.particleMat.clone());
+    m.position.copy(p);
+    m.scale.setScalar(0.35);
+    m.userData = {
+      vel: new THREE.Vector3((Math.random() - 0.5) * 1.5, Math.random() * 1.5, (Math.random() - 0.5) * 1.5),
+      life: 0.08 + Math.random() * 0.07,
+    };
+    this.scene.add(m);
+    this.particles.push(m);
   }
 
   // Chispa pequeña: cuando un orbe recibe daño pero no se destruye
   sparkAt(pos) {
+    if (this.particles.length > 120) return;
     const p = pos.clone();
     const flash = new THREE.Mesh(this.explosionGeo, this.explosionMat.clone());
     flash.position.copy(p);
@@ -1773,7 +1769,7 @@ hitFireball(i) {
     this.scene.add(flash);
     this.particles.push(flash);
 
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 2; i++) {
       const m = new THREE.Mesh(this.particleGeo, this.particleMat.clone());
       m.position.copy(p);
       const a = Math.random() * Math.PI * 2;

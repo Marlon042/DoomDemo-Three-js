@@ -4,6 +4,18 @@ Todas las fechas están en formato local (GMT-6).
 
 ---
 
+## [2026-08-20 23:00] — Rendimiento: menos partículas al explotar los orbes
+
+### Mejorado
+- **Explosión de orbes diminuta** (`burstAt`): un destello microscópico (escala 0.06) + **1** partícula mínima, vida casi instantánea (~0.1 s). **Sin luz puntual**: con `MeshBasicMaterial` las luces no afectan nada y añadirlas/quitarlas recompila shaders (causaba tirones de FPS al disparar a los orbes).
+- **Chispa de daño más ligera** (`sparkAt`): de 5 a **2** chispas.
+- **Tope global de partículas (120)**: si ya hay demasiadas activas, las nuevas explosiones no crean partículas extra — evita los bajones de FPS cuando varios orbes explotan a la vez.
+
+### Archivos modificados
+- `js/game.js` (`burstAt`, `sparkAt`)
+
+---
+
 ## [2026-08-18 12:30] — Combo visual al perder una vida
 
 ### Añadido
