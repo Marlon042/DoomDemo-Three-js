@@ -4,6 +4,18 @@ Todas las fechas están en formato local (GMT-6).
 
 ---
 
+## [2026-08-21 03:00] — Ataque del dragón mejorado: ráfagas, arco y serpenteo
+
+### Mejorado
+- **Ráfagas escalonadas**: los orbes ya no salen todos de golpe; ahora se lanzan uno tras otro cada ~150 ms desde la posición actual del dragón (cola procesada en el loop, segura en pausa y si el jefe muere a mitad de ráfaga).
+- **Descenso gradual en arco**: los orbes descienden poco a poco desde que nacen (altura según distancia al jugador, arco cuadrático) en vez de planear plano y caer de golpe al final.
+- **Vuelo serpenteante**: los orbes homing ondulan lateralmente (±1.2 unidades) perpendicular a su trayectoria base — más difíciles de reventar con el francotirador y se ven vivos. Fase propia (`fireballPhase`) para que no avance en pausa.
+
+### Archivos modificados
+- `js/game.js` (`dragonBreath` con cola, `updateFireballs`, `shootFireball`, `orbQueue`/`fireballPhase`)
+
+---
+
 ## [2026-08-21 02:30] — Arreglo: los orbes del dragón se veían como uno solo
 
 ### Arreglado

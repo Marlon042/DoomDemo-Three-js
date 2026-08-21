@@ -27,6 +27,8 @@ export class Game {
     this.enemies = [];
     this.pickups = [];
     this.fireballs = [];
+    this.orbQueue = []; // ráfagas escalonadas del dragón
+    this.fireballPhase = 0; // fase del serpenteo de los orbes
     this.fireballGeo = new THREE.SphereGeometry(0.18, 8, 8);
     this.fireballMat = new THREE.MeshBasicMaterial({ color: 0xff6600, transparent: true, opacity: 0.95 });
     this.rockets = [];
@@ -169,6 +171,7 @@ export class Game {
     this.boss = null;
     for (const fb of this.fireballs) this.scene.remove(fb.mesh);
     this.fireballs = [];
+    this.orbQueue = [];
     for (const r of this.rockets) this.scene.remove(r.mesh);
     this.rockets = [];
     for (const a of this.arrows) this.scene.remove(a.mesh);
@@ -1182,7 +1185,7 @@ export class Game {
     const light = new THREE.PointLight(0xff5500, 2.2, 6);
     mesh.add(light);
     this.scene.add(mesh);
-    this.fireballs.push({ mesh, x, z, y, y0: y, turn, destructible, hp: destructible ? 2 : 0, vx: Math.cos(ang) * 6, vz: Math.sin(ang) * 6, life: 5 });
+    this.fireballs.push({ mesh, x, z, bx: x, bz: z, y, y0: y, turn, destructible, hp: destructible ? 2 : 0, vx: Math.cos(ang) * 6, vz: Math.sin(ang) * 6, life: 5, wob: Math.random() * Math.PI * 2 });
     this.sfx.fireball();
   }
 
@@ -1201,13 +1204,12 @@ export class Game {
     const turn = e.enraged ? 6 : 4;
     const n = e.enraged ? 7 : 5;
     const half = Math.floor(n / 2);
-    // Abanico separado: cada orbe sale de un punto lateral distinto
-    // para que se vean como orbes individuales y no como uno solo
+    // Ráfaga escalonada: cada orbe sale uno tras otro (cada ~150 ms)
+    // desde la posición actual del dragón, en abanico lateral
+    let k = 0;
     for (let i = -half; i <= half; i++) {
-      const off = i * 1.1;
-      const px = e.x - Math.sin(base) * off;
-      const pz = e.z + Math.cos(base) * off;
-      this.shootFireball(px, pz, base + i * 0.06, y, turn, true);
+      this.orbQueue.push({ e, base, y, turn, i, t: k * 0.15 });
+      k++;
     }
     this.sfx.dragonRoar();
   }
@@ -1251,18 +1253,36 @@ hitFireball(i) {
   }
 
   updateFireballs(dt) {
+    this.fireballPhase += dt;
+    // Ráfagas escalonadas: lanzar los orbes pendientes uno tras otro
+    for (let i = this.orbQueue.length - 1; i >= 0; i--) {
+      const q = this.orbQueue[i];
+      q.t -= dt;
+      if (q.t <= 0) {
+        if (!q.e.dying) {
+          const off = q.i * 1.1;
+          const px = q.e.x - Math.sin(q.base) * off;
+          const pz = q.e.z + Math.cos(q.base) * off;
+          this.shootFireball(px, pz, q.base + q.i * 0.06, q.y, q.turn, true);
+        }
+        this.orbQueue.splice(i, 1);
+      }
+    }
+
     for (let i = this.fireballs.length - 1; i >= 0; i--) {
       const fb = this.fireballs[i];
       fb.life -= dt;
 
-      // Orbes con seguimiento: giran hacia el jugador (con predicción) y descienden al acercarse
+      // Orbes con seguimiento: giran hacia el jugador (con predicción),
+      // descienden en arco desde que nacen y serpentean lateralmente
+      let sp = 0;
       if (fb.turn > 0 && this.state === 'playing') {
         const leadX = this.player.x + (this.player.vx || 0) * 0.3;
         const leadZ = this.player.z + (this.player.vz || 0) * 0.3;
         const dx = leadX - fb.x;
         const dz = leadZ - fb.z;
         const d = Math.hypot(dx, dz);
-        const sp = Math.hypot(fb.vx, fb.vz);
+        sp = Math.hypot(fb.vx, fb.vz);
         const targetSp = d < 6 ? 4.2 : 6;
         const ns = sp + (targetSp - sp) * Math.min(1, dt * 2);
         const ca = Math.atan2(fb.vz, fb.vx);
@@ -1273,12 +1293,28 @@ hitFireball(i) {
         const na = ca + Math.max(-fb.turn * dt, Math.min(fb.turn * dt, da));
         fb.vx = Math.cos(na) * ns;
         fb.vz = Math.sin(na) * ns;
-        const targetY = d < 4 ? 1.5 : fb.y0;
-        fb.y += (targetY - fb.y) * Math.min(1, dt * 5);
+
+        // Descenso gradual en arco: cuanto más cerca, más bajo (trayectoria diagonal)
+        const frac = Math.min(1, d / 14);
+        const targetY = 1.5 + (fb.y0 - 1.5) * frac * frac;
+        fb.y += (targetY - fb.y) * Math.min(1, dt * 3);
       }
 
-      fb.x += fb.vx * dt;
-      fb.z += fb.vz * dt;
+      // Trayectoria base (sin ondulación)
+      fb.bx += fb.vx * dt;
+      fb.bz += fb.vz * dt;
+
+      // Vuelo serpenteante: desplazamiento sinusoidal puro perpendicular
+      // a la trayectoria base (a ambos lados, sin que el homing lo absorba)
+      if (sp > 0.01) {
+        const w = Math.sin(this.fireballPhase * 4.5 + fb.wob) * 1.2;
+        fb.x = fb.bx + (-fb.vz / sp) * w;
+        fb.z = fb.bz + (fb.vx / sp) * w;
+      } else {
+        fb.x = fb.bx;
+        fb.z = fb.bz;
+      }
+
       fb.mesh.position.set(fb.x, fb.y + Math.sin(this.clock.elapsedTime * 9) * 0.05, fb.z);
       fb.mesh.scale.setScalar(1 + Math.sin(this.clock.elapsedTime * 18) * 0.25);
       // Los orbes con seguimiento ignoran obstáculos (solo el borde los detiene): vuelan alto y se clavan en el jugador
