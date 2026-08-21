@@ -413,6 +413,55 @@ export class Sfx {
     o.start(t); o.stop(t + 0.1);
   }
 
+  // Francotirador: disparo seco y potente
+  sniper() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    o.type = 'square';
+    o.frequency.setValueAtTime(220, t);
+    o.frequency.exponentialRampToValueAtTime(40, t + 0.18);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.4, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+    o.connect(g).connect(this.ctx.destination);
+    o.start(t); o.stop(t + 0.28);
+
+    const o2 = this.ctx.createOscillator();
+    o2.type = 'sawtooth';
+    o2.frequency.setValueAtTime(1200, t);
+    o2.frequency.exponentialRampToValueAtTime(200, t + 0.08);
+    const g2 = this.ctx.createGain();
+    g2.gain.setValueAtTime(0.15, t);
+    g2.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+    o2.connect(g2).connect(this.ctx.destination);
+    o2.start(t); o2.stop(t + 0.14);
+  }
+
+  // Headshot: ding agudo característico
+  headshot() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(1400, t);
+    o.frequency.exponentialRampToValueAtTime(900, t + 0.15);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.25, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+    o.connect(g).connect(this.ctx.destination);
+    o.start(t); o.stop(t + 0.24);
+
+    const o2 = this.ctx.createOscillator();
+    o2.type = 'triangle';
+    o2.frequency.setValueAtTime(2100, t);
+    const g2 = this.ctx.createGain();
+    g2.gain.setValueAtTime(0.1, t);
+    g2.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+    o2.connect(g2).connect(this.ctx.destination);
+    o2.start(t); o2.stop(t + 0.32);
+  }
+
   // Muerte del jugador: grave y retumbante
   death() {
     if (!this.ctx) return;

@@ -334,6 +334,38 @@ html, body {
   opacity: 1;
 }
 
+/* ---------- Mira telescópica del francotirador ---------- */
+#scope {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  /* Círculo transparente al centro, negro alrededor */
+  background: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0) 33vh, rgba(4, 4, 4, 0.97) 36vh);
+}
+#scope::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 68vh;
+  height: 68vh;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 3px solid #0a0a0a;
+  box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.7);
+}
+#scope::after {
+  content: '+';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -54%);
+  color: #ff3020;
+  font-size: 26px;
+  font-weight: 900;
+  text-shadow: 0 0 6px rgba(255, 40, 20, 0.8);
+}
+
 /* Destello rojo a pantalla completa al perder una vida */
 #deathFlash {
   position: absolute;

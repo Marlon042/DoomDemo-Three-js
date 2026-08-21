@@ -202,6 +202,7 @@ export class Imp extends Enemy {
     hornR.rotation.z = -0.4;
 
     body.castShadow = true;
+    head.name = 'head';
     head.castShadow = true;
     this.group.add(body, head, eyeL, eyeR, hornL, hornR);
     this.place(x, z);
@@ -271,6 +272,7 @@ export class FireDemon extends Enemy {
     this.orb.position.set(0, 0.55, 0.62);
 
     body.castShadow = true;
+    head.name = 'head';
     head.castShadow = true;
     this.group.add(body, chest, crystal, head, eyeL, eyeR, hornL, hornR, handL, handR, this.orb);
     this.place(x, z);
@@ -363,6 +365,7 @@ export class FlyingDemon extends Enemy {
     this.wingR = wingR;
 
     body.castShadow = true;
+    head.name = 'head';
     head.castShadow = true;
     this.group.add(body, head, eyeL, eyeR, tail, hornL, hornR, wingL, wingR);
     this.place(x, z, 4.2);
@@ -522,6 +525,7 @@ export class Boss extends Enemy {
     this.wingR = wingR;
 
     body.castShadow = true;
+    head.name = 'head';
     head.castShadow = true;
     this.group.add(legL, legR, body, belly, chest, shoulderL, shoulderR, armL, armR, fistL, fistR, head, jaw, eyeL, eyeR, hornL, hornR, wingL, wingR);
     this.place(x, z);
@@ -770,6 +774,7 @@ export class Archer extends Enemy {
     this.arrow = arrow;
 
     torso.castShadow = true;
+    head.name = 'head';
     head.castShadow = true;
     this.group.add(pelvis, torso, head, jaw, eyeL, eyeR, legL, legR, armL, armR, bow, arrow, quiver);
     this.place(x, z);
@@ -845,6 +850,7 @@ export class Warlock extends Enemy {
     armR.position.x = 0.36;
 
     robe.castShadow = true;
+    head.name = 'head';
     head.castShadow = true;
     this.group.add(robe, trim, head, hood, eyeL, eyeR, this.orb, armL, armR);
     this.place(x, z);
@@ -983,6 +989,7 @@ export class Dragon extends Enemy {
     this.wingR = wingR;
 
     body.castShadow = true;
+    head.name = 'head';
     head.castShadow = true;
     this.group.add(body, belly, chest, neck, head, snout, eyeL, eyeR, hornL, hornR, tail1, tail2, tailSpike, legL, legR, legFwdL, legFwdR, wingL, wingR);
     this.place(x, z, this.flyY);

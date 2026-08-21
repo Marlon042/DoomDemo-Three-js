@@ -4,6 +4,22 @@ Todas las fechas están en formato local (GMT-6).
 
 ---
 
+## [2026-08-21 01:30] — Nueva arma: rifle de francotirador con mira y headshots
+
+### Añadido
+- **FRANCOTIRADOR** (5ª arma, rueda del ratón): daño **120** por disparo, cadencia lenta (1.3 s), retroceso fuerte y sonido propio seco/potente (`sfx.sniper`). Modelo nuevo: cañón largo, mira telescópica con lente brillante, bípode y culata de madera.
+- **Mira telescópica** con **clic derecho**: zoom real (FOV 75 → 20), overlay de mira circular con cruz roja (gradiente radial, sin tapar la vista), el arma se oculta al apuntar y la sensibilidad del ratón baja. Se cancela al soltar el clic o cambiar de arma. Movimiento más lento apuntando.
+- **Headshots**: si la bala da en la cabeza del enemigo hace **×2.5 de daño (300)**, con "ding" característico (`sfx.headshot`) y mensaje `¡TIRO A LA CABEZA!` en el log.
+
+### Archivos modificados
+- `js/weapons.js` (`buildSniper`, 5ª arma)
+- `js/game.js` (`startAim`/`stopAim`, clic derecho, headshot en `shoot`)
+- `js/enemies.js` (cabezas etiquetadas como `'head'` para detectar el impacto)
+- `js/sfx.js` (`sniper`, `headshot`)
+- `index.html` / `style.css` (overlay `#scope`, hint)
+
+---
+
 ## [2026-08-21 00:30] — Sonidos de pasos del jugador
 
 ### Añadido

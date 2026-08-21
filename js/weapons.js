@@ -10,16 +10,74 @@ export function buildWeapons() {
   const ak = buildAK(metal, dark, wood, tipMat);
   const launcher = buildLauncher(metal, dark, tipMat);
   const prl = buildPRL();
+  const sniper = buildSniper(metal, dark, wood);
   ak.visible = false;
   launcher.visible = false;
   prl.visible = false;
+  sniper.visible = false;
 
   return [
     { name: 'PISTOLA', group: pistol, damage: 34, fireRate: 0.2, auto: false, recoil: 1 },
     { name: 'AK-7', group: ak, damage: 18, fireRate: 0.08, auto: true, recoil: 0.5 },
     { name: 'LANZAMISILES', group: launcher, damage: 70, fireRate: 0.9, auto: false, recoil: 1.4, rocket: true },
     { name: 'PRL-412', group: prl, damage: 99999, fireRate: 1.1, auto: false, recoil: 1.2, prl: true },
+    { name: 'FRANCOTIRADOR', group: sniper, damage: 120, fireRate: 1.3, auto: false, recoil: 2.2, sniper: true },
   ];
+}
+
+function buildSniper(metal, dark, wood) {
+  const g = new THREE.Group();
+  const lens = new THREE.MeshStandardMaterial({ color: 0x88ccff, emissive: 0x2266aa, emissiveIntensity: 0.8 });
+
+  const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.055, 0.95), dark);
+  barrel.position.set(0, 0.04, -0.5);
+  const muzzleBrake = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 0.12), metal);
+  muzzleBrake.position.set(0, 0.04, -0.98);
+  const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.13, 0.4), metal);
+  receiver.position.set(0, 0.03, 0.02);
+  const bolt = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.14), metal);
+  bolt.position.set(0.08, 0.09, 0.08);
+  bolt.rotation.z = 0.6;
+  const stock = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.42), wood);
+  stock.position.set(0, -0.04, 0.32);
+  stock.rotation.x = -0.06;
+  const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.18), wood);
+  cheek.position.set(0, 0.06, 0.3);
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.2, 0.12), wood);
+  grip.position.set(0, -0.15, 0.14);
+  grip.rotation.z = 0.25;
+  const mag = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.1), dark);
+  mag.position.set(0, -0.08, -0.02);
+
+  // Mira telescópica
+  const scopeBody = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.34, 10), dark);
+  scopeBody.rotation.x = Math.PI / 2;
+  scopeBody.position.set(0, 0.17, -0.12);
+  const scopeFront = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.06, 10), metal);
+  scopeFront.rotation.x = Math.PI / 2;
+  scopeFront.position.set(0, 0.17, -0.3);
+  const scopeLens = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.01, 10), lens);
+  scopeLens.rotation.x = Math.PI / 2;
+  scopeLens.position.set(0, 0.17, -0.33);
+  const scopeRear = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.05, 10), metal);
+  scopeRear.rotation.x = Math.PI / 2;
+  scopeRear.position.set(0, 0.17, 0.06);
+  const mountL = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.06, 0.04), dark);
+  mountL.position.set(-0.03, 0.11, -0.12);
+  const mountR = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.06, 0.04), dark);
+  mountR.position.set(0.03, 0.11, -0.12);
+
+  // Bípode
+  const bipodL = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.14, 0.02), metal);
+  bipodL.position.set(-0.06, -0.06, -0.85);
+  bipodL.rotation.z = 0.35;
+  const bipodR = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.14, 0.02), metal);
+  bipodR.position.set(0.06, -0.06, -0.85);
+  bipodR.rotation.z = -0.35;
+
+  g.add(barrel, muzzleBrake, receiver, bolt, stock, cheek, grip, mag,
+    scopeBody, scopeFront, scopeLens, scopeRear, mountL, mountR, bipodL, bipodR);
+  return g;
 }
 
 function buildPistol(metal, dark, tipMat) {

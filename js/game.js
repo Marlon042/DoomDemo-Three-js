@@ -85,6 +85,8 @@ export class Game {
     this.radarMode = 1;
     this.radarBlink = 0;
     this.stepT = 0;
+    this.aiming = false;
+    this.baseFov = this.camera.fov;
     this.consoleEl = document.getElementById('console');
     this.consoleOutEl = document.getElementById('consoleOut');
     this.consoleInput = document.getElementById('consoleCmd');
@@ -253,6 +255,7 @@ export class Game {
 
   switchWeapon(i) {
     if (i === this.currentWeapon) return;
+    this.stopAim();
     this.currentWeapon = i;
     this.weapons.forEach((w, idx) => { w.group.visible = idx === i; });
     this.switchAnim = 1;
@@ -412,13 +415,16 @@ export class Game {
 
     document.addEventListener('mousemove', e => {
       if (this.state !== 'playing' || this.consoleOpen) return;
-      this.yaw -= e.movementX * 0.0022;
-      this.pitch -= e.movementY * 0.0022;
+      const sens = this.aiming ? 0.0008 : 0.0022;
+      this.yaw -= e.movementX * sens;
+      this.pitch -= e.movementY * sens;
       this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch));
     });
 
     document.addEventListener('mousedown', e => {
-      if (this.state !== 'playing' || this.consoleOpen || e.button !== 0) return;
+      if (this.state !== 'playing' || this.consoleOpen) return;
+      if (e.button === 2) { this.startAim(); return; }
+      if (e.button !== 0) return;
       this.firing = true;
       const w = this.weapons[this.currentWeapon];
       if (w.prl) this.startPRLCharge();
@@ -426,6 +432,7 @@ export class Game {
     });
 
     document.addEventListener('mouseup', e => {
+      if (e.button === 2) { this.stopAim(); return; }
       if (e.button === 0) {
         this.firing = false;
         if (this.weapons[this.currentWeapon].prl) this.releasePRL();
@@ -856,7 +863,8 @@ export class Game {
 
     const px0 = this.player.x;
     const pz0 = this.player.z;
-    const speed = (this.keys['ShiftLeft'] || this.keys['ShiftRight']) ? 9 : 6;
+    const baseSpeed = (this.keys['ShiftLeft'] || this.keys['ShiftRight']) ? 9 : 6;
+    const speed = this.aiming ? baseSpeed * 0.45 : baseSpeed;
     if (dx !== 0 || dz !== 0) {
       const len = Math.hypot(dx, dz);
       const mx = Math.sin(this.yaw) * (dz / len) + Math.cos(this.yaw) * (dx / len);
@@ -886,6 +894,26 @@ export class Game {
     this.player.vy = 7.6;
     this.player.grounded = false;
     this.sfx.jump();
+  }
+
+  /* --------------------- Mira del francotirador --------------------- */
+  startAim() {
+    const w = this.weapons[this.currentWeapon];
+    if (!w.sniper || this.aiming) return;
+    this.aiming = true;
+    this.camera.fov = 20;
+    this.camera.updateProjectionMatrix();
+    w.group.visible = false;
+    document.getElementById('scope').classList.remove('hidden');
+  }
+
+  stopAim() {
+    if (!this.aiming) return;
+    this.aiming = false;
+    this.camera.fov = this.baseFov;
+    this.camera.updateProjectionMatrix();
+    this.weapons[this.currentWeapon].group.visible = true;
+    document.getElementById('scope').classList.add('hidden');
   }
 
   collides(x, z, r = this.player.r, h = 0) {
@@ -1356,7 +1384,8 @@ hitFireball(i) {
       this.muzzleLight.intensity = 0;
     }, 60);
 
-    this.sfx.shoot();
+        if (w.sniper) this.sfx.sniper();
+    else this.sfx.shoot();
 
     if (w.rocket) {
       this.spawnRocket();
@@ -1401,7 +1430,17 @@ hitFireball(i) {
     } else if (enemyD < wallD && enemyD < Infinity) {
       endPoint.copy(enemyHits[0].point);
       const enemy = this.enemies.find(e => e.group === enemyHits[0].object.parent || e.group === enemyHits[0].object);
-      if (enemy) this.hitEnemy(enemy, w.damage);
+      if (enemy) {
+        // Francotirador: daño extra si el disparo da en la cabeza
+        const headshot = w.sniper && enemyHits[0].object.name === 'head';
+        if (headshot) {
+          this.hitEnemy(enemy, w.damage * 2.5);
+          this.sfx.headshot();
+          this.log('¡TIRO A LA CABEZA!', true);
+        } else {
+          this.hitEnemy(enemy, w.damage);
+        }
+      }
     } else if (wallD < Infinity) {
       endPoint.copy(wallHits[0].point);
     }
