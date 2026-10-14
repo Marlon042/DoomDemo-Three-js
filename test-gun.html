@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="utf-8"><title>prueba</title>
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+</head>
+<body>
+<pre id="out" style="position:fixed;top:0;left:0;color:#0f0;font:12px monospace;z-index:9;background:#000a;padding:4px">...</pre>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+<script type="module">
+// Reproduce la cámara real del juego y permite probar rot/pos/fov por URL.
+const q = new URLSearchParams(location.search);
+const W_ = +(q.get('w') ?? 1);
+const RX = +(q.get('rx') ?? 0), RY = +(q.get('ry') ?? 90), RZ = +(q.get('rz') ?? 0);
+const PX = +(q.get('px') ?? 0.2), PY = +(q.get('py') ?? -0.05), PZ = +(q.get('pz') ?? -0.3);
+const VMF = +(q.get('fov') ?? 0);          // 0 = usar el FOV del mundo
+
+const out = document.getElementById('out');
+const say = s => out.textContent += '\n' + s;
+try {
+  const THREE = await import('three');
+  const W = await import('./js/weapons.js');
+  const loader = await W.createWeaponLoader();
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(1280, 720);
+  renderer.setPixelRatio(1);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  document.body.appendChild(renderer.domElement);
+
+  // Escena minima, iluminacion parecida a la del juego
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0a0505);
+  scene.fog = new THREE.Fog(0x0a0505, 18, 55);
+  scene.add(new THREE.HemisphereLight(0x2a2018, 0x0a0805, 0.62));
+  const sun = new THREE.DirectionalLight(0xffe0b0, 1.2); sun.position.set(18, 30, 10);
+  scene.add(sun);
+  const pl = new THREE.PointLight(0xffaa55, 5, 24, 2); pl.position.set(2, 3, -3); scene.add(pl);
+  const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+  // Suelo para 投稿ar la escala
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60),
+    new THREE.MeshStandardMaterial({ color: 0x343430, roughness: 0.95 }));
+  floor.rotation.x = -Math.PI / 2;
+  scene.add(floor);
+
+  const gun = await W.loadWeaponModel(loader, W_, env);
+  if (!gun) { say('modelo null'); }
+  else {
+    // reproduce prepareWeaponModel con los valores de la URL
+    gun.children[0].rotation.set(0, 0, 0);
+    gun.rotation.set(RX * Math.PI / 180, RY * Math.PI / 180, RZ * Math.PI / 180);
+    gun.position.set(PX, PY, PZ);
+    // el grupo del arma vive dentro de la camara en (0,-0.45,-0.55)
+    const holder = new THREE.Group();
+    holder.position.set(0, -0.45, -0.55);
+    holder.add(gun);
+    scene.add(holder);
+  }
+
+  // Camara identica a la del juego (rotacion YXZ, en el origen mirando -Z)
+  const cam = new THREE.PerspectiveCamera(VMF || 75, 1280 / 720, 0.1, 200);
+  cam.rotation.order = 'YXZ';
+  scene.add(cam);
+
+  renderer.render(scene, cam);
+  say('arma ' + W_ + ' rot=(' + RX + ',' + RY + ',' + RZ + ') pos=(' + PX + ',' + PY + ',' + PZ + ') fov=' + (VMF || 75));
+  say('LISTO');
+} catch (e) { say('FALLO: ' + e.message); }
+</script></body></html>

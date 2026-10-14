@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>DOOM DEMO</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div id="crosshair"></div>
+    <div id="topbar">
+      <span class="stat">VIDA <b id="health">100</b></span>
+      <span class="stat">VIDAS <span id="lives"></span></span>
+      <span class="stat">ARMA <b id="weapon">PISTOLA</b></span>
+      <span class="stat">NIVEL <b id="level">1</b></span>
+      <span class="stat">DEMONIOS <b id="enemies">0</b></span>
+      <span class="stat">MUERTOS <b id="kills">0</b></span>
+    </div>
+    <div id="sysstats">
+      FPS <b id="stFps">0</b> Â· MS <b id="stMs">0.0</b> Â· X <b id="stX">0.0</b> Z <b id="stZ">0.0</b> Â· RAM <b id="stRam">0</b>MB Â· T <b id="stTime">00:00</b>
+    </div>
+    <canvas id="radar" width="136" height="136"></canvas>
+    <pre id="radarAscii" class="hidden"></pre>
+    <div id="log"></div>
+    <div id="faceWrap">
+      <div class="face-label">ESTADO</div>
+      <canvas id="face" width="64" height="64"></canvas>
+    </div>
+    <div id="bossbar" class="hidden">
+      <div id="bosslabel" class="boss-label">OGRO DEMONIO</div>
+      <div id="bossbar-track"><div id="bossfill"></div></div>
+    </div>
+    <div id="damage"></div>
+    <div id="lightflash"></div>
+    <div id="scope" class="hidden"></div>
+    <div id="deathFlash"></div>
+    <div id="deathMsg" class="hidden">
+      <div id="deathMsgTitle">Â¡HAS CAÃDO!</div>
+      <div id="deathMsgSub">VIDAS RESTANTES: 0/3</div>
+    </div>
+    <div id="hint">CLIC DISPARAR Â· WASD MOVER Â· RUEDA ARMA Â· CLIC DER. MIRA (FRANCO) Â· ESC PAUSA Â· ENTER/` CONSOLA Â· M RADAR</div>
+    <!-- Controles tÃ¡ctiles (mÃ³vil) -->
+    <div id="touchUI">
+      <div id="joyBase"><div id="joyKnob"></div></div>
+      <div class="tbtn" id="btnFire">FUEGO</div>
+      <div class="tbtn" id="btnJump">SALTO</div>
+      <div class="tbtn small" id="btnSwap">ARMA</div>
+      <div class="tbtn small" id="btnAim">MIRA</div>
+      <div class="tbtn small" id="btnPauseM">II</div>
+    </div>
+  </div>
+
+  <!-- Alerta de boss -->
+  <div id="bossAlert" class="hidden">
+    <div class="boss-alert-text">!!! BOSS DETECTADO !!!</div>
+    <div id="bossAlertName" class="boss-alert-name"></div>
+  </div>
+
+  <!-- Aviso de orientaciÃ³n (mÃ³vil en vertical) -->
+  <div id="rotateHint">
+    <div class="rot-icon">ðŸ“±</div>
+    <div class="rot-text">GIRA TU DISPOSITIVO<br>A HORIZONTAL PARA JUGAR</div>
+    <div class="rot-arrow">âŸ³</div>
+  </div>
+
+  <!-- Consola interactiva -->
+  <div id="console" class="hidden">
+    <div id="consoleOut"></div>
+    <div class="console-line"><span class="console-prompt">DOOM&gt;</span><input id="consoleCmd" type="text" autocomplete="off" spellcheck="false"></div>
+  </div>
+
+  <!-- Arranque (boot) -->
+  <div id="boot" class="overlay">
+    <pre id="bootText"></pre>
+  </div>
+
+  <!-- MenÃº principal -->
+  <div id="menu" class="overlay hidden">
+    <div class="panel menu-panel">
+      <h1 class="doom-title">DOOM</h1>
+      <h2 class="doom-sub">DEMO 3D</h2>
+      <p class="boot-ver">DOOM.EXE v2.0 Â· C:\DOOM&gt;_</p>
+      <p class="menu-text">ENTRA AL INFIERNO. DERROTA A LOS DEMONIOS Y A LOS JEFES DE LOS DOS NIVELES.</p>
+
+      <div class="level-select">
+        <button id="btnLevelPrev" class="btn-nav" title="NIVEL ANTERIOR">â€¹</button>
+        <div class="level-info">
+          <span id="levelSelectName" class="level-name">NIVEL 1</span>
+          <span id="levelSelectDesc" class="level-desc"></span>
+        </div>
+        <button id="btnLevelNext" class="btn-nav" title="NIVEL SIGUIENTE">â€º</button>
+      </div>
+
+      <button id="btnPlay" class="btn primary">JUGAR</button>
+      <button id="btnExit" class="btn">SALIR</button>
+    </div>
+  </div>
+
+  <!-- Pausa -->
+  <div id="pause" class="overlay hidden">
+    <div class="panel">
+      <h2 class="panel-title">PAUSA</h2>
+      <button id="btnResume" class="btn primary">CONTINUAR</button>
+      <button id="btnMenu" class="btn">MENÃš PRINCIPAL</button>
+    </div>
+  </div>
+
+  <!-- Fin de partida -->
+  <div id="end" class="overlay hidden">
+    <div class="panel">
+      <h2 id="endTitle" class="panel-title">HAS GANADO</h2>
+      <p id="endStats" class="menu-text"></p>
+      <pre id="debrief" class="debrief hidden"></pre>
+      <button id="btnAgain" class="btn primary">JUGAR DE NUEVO</button>
+      <button id="btnMenu2" class="btn">MENÃš PRINCIPAL</button>
+    </div>
+  </div>
+
+  <!-- Nivel superado -->
+  <div id="levelClear" class="overlay hidden">
+    <div class="panel">
+      <h2 id="clearTitle" class="panel-title">NIVEL SUPERADO</h2>
+      <p id="clearStats" class="menu-text"></p>
+      <p class="menu-text">NIVEL SIGUIENTE: <b id="clearNextName"></b></p>
+      <button id="btnContinue" class="btn primary">CONTINUAR AL SIGUIENTE NIVEL</button>
+      <button id="btnClearMenu" class="btn">MENÃš PRINCIPAL</button>
+    </div>
+  </div>
+
+<script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module" src="js/main.js"></script>
+<script type="module">
+setTimeout(async () => {
+  try {
+    const g = window.game;
+    document.getElementById('btnPlay').click();
+    await new Promise(r => setTimeout(r, 3000));
+    g.yaw = Math.PI; g.pitch = 0;
+    g.switchWeapon(+(location.hash.slice(1)||0));
+    await new Promise(r => setTimeout(r, 1500));
+    document.title = 'ok';
+  } catch (e) { document.title = 'FAIL ' + e.message; }
+}, 3000);
+</script>
+</body>
+</html>

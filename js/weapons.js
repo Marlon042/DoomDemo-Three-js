@@ -215,15 +215,15 @@ export const WEAPON_MODELS = {
 };
 
 // rot: los modelos de Fab vienen con el cañón a lo largo del eje X, así que
-//      +90° en Y los pone mirando al frente (-Z). Los ~58° totales equivalen a
-//      ese giro más el ángulo en 3/4 que hace falta para ver el arma de lado
-//      y no solo de canto longitudinal.
+//      ~90° en Y los pone mirando al frente (-Z). Pasarse de 90° (unos 100°)
+//      es lo que hace que se vea el flanco del arma en vez de solo el cañón:
+//      es el ángulo típico de un viewmodel en primera persona.
 // size: longitud máxima deseada en unidades del mundo (1 unidad = 1 m).
-// pos:  encuadre dentro del grupo del arma.
+// pos:  encuadre dentro del grupo del arma (a la derecha y abajo).
 export const WEAPON_MODEL_CFG = {
-  0: { rot: [0, 58, 0], size: 0.42, pos: [0.08, -0.02, -0.20] },
-  1: { rot: [0, 58, 0], size: 0.75, pos: [0.09, -0.04, -0.34] },
-  4: { rot: [0, 58, 0], size: 1.05, pos: [0.09, -0.04, -0.42] },
+  0: { rot: [0, 100, 0], size: 0.52, pos: [0.19, 0.02, -0.15] },
+  1: { rot: [0, 100, 0], size: 0.92, pos: [0.22, 0.00, -0.24] },
+  4: { rot: [0, 100, 0], size: 1.25, pos: [0.22, 0.00, -0.30] },
 };
 
 /**
