@@ -4,16 +4,28 @@ import { LEVELS, buildLevel, countEnemies } from './level.js';
 import { buildWeapons } from './weapons.js';
 import { createEnemy } from './enemies.js';
 
+// Cuántas luces puntuales reales hay en escena (tamaño fijo = sin recompilar
+// shaders). Se reasignan a lo que esté más cerca del jugador. El nivel 1 no
+// tiene sol: si esto baja demasiado, el nivel se ve oscuro y hay que subir la
+// intensidad hemisférica del tema.
+const TORCH_LIGHTS = 6;
+const EXPLOSION_LIGHTS = 3;
+
 export class Game {
   constructor() {
     this.state = 'menu'; // menu | playing | paused | end
     this.sfx = new Sfx();
 
     this.renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('game'), antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // Resolución adaptativa: se parte del límite del dispositivo y se ajusta
+    // sola según los FPS medidos. En una GPU débil con pixelRatio 2 el juego
+    // dibujaba 4x más píxeles de los necesarios y se pegaba.
+    this.maxPixelRatio = Math.min(window.devicePixelRatio, 2);
+    this.pixelScale = 1;
+    this.renderer.setPixelRatio(this.maxPixelRatio);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x0a0505);
@@ -40,12 +52,16 @@ export class Game {
     this.bolts = [];
     this.boltGeo = new THREE.SphereGeometry(0.16, 8, 8);
     this.boltMat = new THREE.MeshBasicMaterial({ color: 0xaa66ff, transparent: true, opacity: 0.95 });
-    this.particles = [];
-    this.explosionLights = [];
-    this.particleGeo = new THREE.SphereGeometry(0.12, 6, 6);
+this.particles = [];
+this.particleGeo = new THREE.SphereGeometry(0.12, 6, 6);
     this.particleMat = new THREE.MeshBasicMaterial({ color: 0xff8833, transparent: true, opacity: 1 });
-    this.explosionGeo = new THREE.SphereGeometry(1, 12, 12);
-    this.explosionMat = new THREE.MeshBasicMaterial({ color: 0xff8833, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false });
+this.explosionGeo = new THREE.SphereGeometry(1, 12, 12);
+this.explosionMat = new THREE.MeshBasicMaterial({ color: 0xff8833, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false });
+// Halo aditivo compartido para proyectiles: da sensación de resplandor sin
+// crear luces reales (una luz real obliga a recompilar shaders y a multiplicar
+// el coste de iluminación de cada fragmento).
+this.glowGeo = new THREE.SphereGeometry(1, 10, 8);
+this.glowMat = new THREE.MeshBasicMaterial({ color: 0xff8833, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
     this.yaw = Math.PI;
     this.pitch = 0;
     this.health = 100;
@@ -123,7 +139,7 @@ export class Game {
     this.sun = new THREE.DirectionalLight(0xffe0b0, 1.6);
     this.sun.position.set(18, 30, 10);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.set(1024, 1024);
     this.sun.shadow.camera.left = -30;
     this.sun.shadow.camera.right = 30;
     this.sun.shadow.camera.top = 30;
@@ -132,6 +148,35 @@ export class Game {
     this.sun.shadow.camera.far = 70;
     this.sun.visible = false;
     this.scene.add(this.sun);
+
+    // Pool fijo de luces puntuales para antorchas y lámparas. El número de
+    // luces de la escena nunca cambia, así que three.js no recompila shaders.
+    // Antes cada antorcha tenía su propia PointLight (26 en el nivel 1) y cada
+    // bola de fuego/explosión creaba y destruía otra en pleno juego: eso
+    // obligaba a recompilar todos los materiales y congelaba la imagen.
+    this.torchLightPool = [];
+    for (let i = 0; i < TORCH_LIGHTS; i++) {
+      const l = new THREE.PointLight(0xffaa55, 0, 20, 2);
+      this.scene.add(l);
+      this.torchLightPool.push(l);
+    }
+    // Pool para el fogonazo de las explosiones (también de tamaño fijo).
+    this.explosionLightPool = [];
+    for (let i = 0; i < EXPLOSION_LIGHTS; i++) {
+      const l = new THREE.PointLight(0xff8833, 0, 18, 2);
+      this.scene.add(l);
+      this.explosionLightPool.push({ light: l, t: 1e9 });
+    }
+  }
+
+  // Coge una luz libre del pool para el fogonazo de una explosión. Si todas
+  // están ocupadas se recicla la más antigua.
+  acquireExplosionLight() {
+    const pool = this.explosionLightPool;
+    let slot = pool[0];
+    for (const s of pool) if (s.t < slot.t) slot = s;
+    slot.t = 0;
+    return slot;
   }
 
   applyTheme(th) {
@@ -166,7 +211,46 @@ export class Game {
     this.torches = level.torches;
     this.playerStart = level.playerStart;
     this.bounds = level.bounds;
+    this.levelDisposables = level.disposables;
+    this.buildWallGrid();
     this.applyTheme(def.theme);
+  }
+
+// Rejilla uniforme para consultar colisiones. Antes collides() recorría los
+  // ~90 muros del mapa en cada llamada, y esa función la invocan todos los
+  // enemigos (hasta 8 veces por fotograma cada uno) y todos los proyectiles.
+  buildWallGrid() {
+    // La rejilla cubre la extensión real de los muros, no la de `bounds`:
+    // los muros del borde sobresalen de los límites jugables y si se quedaran
+    // fuera de la rejilla el jugador podría atravesarlos.
+    let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+    for (const w of this.walls) {
+      if (w.minX < minX) minX = w.minX;
+      if (w.maxX > maxX) maxX = w.maxX;
+      if (w.minZ < minZ) minZ = w.minZ;
+      if (w.maxZ > maxZ) maxZ = w.maxZ;
+    }
+    if (!this.walls.length) { minX = minZ = 0; maxX = maxZ = 1; }
+    const CELL = 4;
+    const cols = Math.max(1, Math.ceil((maxX - minX) / CELL));
+    const rows = Math.max(1, Math.ceil((maxZ - minZ) / CELL));
+    const grid = new Array(cols * rows).fill(null);
+    for (const w of this.walls) {
+      const x0 = Math.floor((w.minX - minX) / CELL), x1 = Math.floor((w.maxX - minX) / CELL);
+      const z0 = Math.floor((w.minZ - minZ) / CELL), z1 = Math.floor((w.maxZ - minZ) / CELL);
+      for (let cz = z0; cz <= z1; cz++) {
+        for (let cx = x0; cx <= x1; cx++) {
+          if (cx < 0 || cz < 0 || cx >= cols || cz >= rows) continue;
+          const k = cz * cols + cx;
+          (grid[k] || (grid[k] = [])).push(w);
+        }
+      }
+    }
+    this.wallGrid = grid;
+    this.wallGridCols = cols;
+    this.wallGridRows = rows;
+    this.wallGridCell = CELL;
+    this.wallGridMin = { x: minX, z: minZ };
   }
 
   clearLevel() {
@@ -184,19 +268,35 @@ export class Game {
     this.bolts = [];
     for (const p of this.particles) this.scene.remove(p);
     this.particles = [];
-    for (const l of this.explosionLights) this.scene.remove(l.mesh);
-    this.explosionLights = [];
+    // Las luces de explosión viven en un pool fijo: solo hay que apagarlas.
+    for (const s of this.explosionLightPool) { s.t = 1e9; s.light.intensity = 0; }
     for (const p of this.pickups) this.scene.remove(p.group);
     this.pickups = [];
     for (const m of this.wallMeshes) this.scene.remove(m);
     this.wallMeshes = [];
     this.walls = [];
-    for (const t of this.torches) { this.scene.remove(t.group); this.scene.remove(t.light); }
+    for (const t of this.torches) this.scene.remove(t.group);
     this.torches = [];
+    for (const l of this.torchLightPool) l.intensity = 0;
     if (this.floorMesh) this.scene.remove(this.floorMesh);
     if (this.ceilingMesh) this.scene.remove(this.ceilingMesh);
     this.floorMesh = null;
     this.ceilingMesh = null;
+    // Libera la memoria de GPU del nivel anterior. Sin esto, cada cambio de
+    // nivel deja buffers huérfanos y el rendimiento se degrada partida a partida.
+    this.disposeLevelResources();
+  }
+
+  // Los recursos del nivel los crea buildLevel() y no se comparten con nada
+  // fuera de él, salvo las texturas, que están cacheadas en textures.js.
+  disposeLevelResources() {
+    if (!this.levelDisposables) return;
+    for (const o of this.levelDisposables) {
+      if (!o) continue;
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) o.material.dispose();
+    }
+    this.levelDisposables = null;
   }
 
   /* ------------------------------ Armas ------------------------------ */
@@ -665,6 +765,7 @@ export class Game {
   onResize() {
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(this.maxPixelRatio * this.pixelScale);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
   }
 
@@ -693,10 +794,20 @@ export class Game {
 
     if (this.faceFlashT > 0) this.faceFlashT = Math.max(0, this.faceFlashT - dt);
     if (this.invulnT > 0) this.invulnT = Math.max(0, this.invulnT - dt);
-    this.drawFace();
-    // Oculta el cursor del sistema mientras se juega (seguro aunque falte el pointer lock)
-    document.body.classList.toggle('hide-cursor', this.state === 'playing' && !this.consoleOpen);
-    this.updateRadar(dt);
+    // La cara solo cambia con la vida o al recibir daño: no hace falta
+    // redibujarla en los ~60 fotogramas por segundo en los que no cambia.
+    const faceState = this.faceFlashT > 0 ? 3 : this.health > 50 ? 0 : this.health > 25 ? 1 : 2;
+    if (faceState !== this._faceState) { this._faceState = faceState; this.drawFace(); }
+    // Oculta el cursor del sistema mientras se juega (seguro aunque falte el
+    // pointer lock). classList en cada fotograma provocaba recálculos de estilo.
+    const hideCursor = this.state === 'playing' && !this.consoleOpen;
+    if (hideCursor !== this._hideCursor) {
+      this._hideCursor = hideCursor;
+      document.body.classList.toggle('hide-cursor', hideCursor);
+    }
+    // El radar a 30 Hz: es un canvas 2D y a 60 Hz solo gastaba CPU.
+    this._radarT = (this._radarT || 0) + dt;
+    if (this._radarT >= 1 / 30) { this._radarT = 0; this.updateRadar(); }
 
     const camX = this.player.x;
     const camZ = this.player.z;
@@ -719,10 +830,41 @@ export class Game {
   /* ------------------------------ Jugador ------------------------------ */
   updateTorches() {
     const t = this.clock.elapsedTime;
+    const pool = this.torchLightPool;
+
+    // Parpadeo de la llama en todas las antorchas: solo cambia la escala, es
+    // gratis y no toca la iluminación.
     for (const tor of this.torches) {
       const f = Math.sin(t * 9 + tor.phase) * 0.22 + Math.sin(t * 23 + tor.phase * 2.3) * 0.12;
-      tor.light.intensity = tor.base * (1 + f);
+      tor._f = f;
       tor.flame.scale.setScalar(1 + f * 0.8);
+      const dx = tor.x - this.player.x, dz = tor.z - this.player.z;
+      tor._d2 = dx * dx + dz * dz;
+    }
+
+    // Solo las `pool.length` antorchas más cercanas reciben una luz real. Con
+    // 26 luces puntuales cada fragmento de la pantalla pagaba 26|Per-fragment
+    // lighting, y ahora paga 4.
+    const n = Math.min(pool.length, this.torches.length);
+    const near = this._nearTorches || (this._nearTorches = []);
+    near.length = 0;
+    for (const tor of this.torches) {
+      if (near.length < n) {
+        near.push(tor);
+        if (near.length === n) near.sort((a, b) => a._d2 - b._d2);
+      } else if (tor._d2 < near[n - 1]._d2) {
+        near[n - 1] = tor;
+        near.sort((a, b) => a._d2 - b._d2);
+      }
+    }
+    for (let i = 0; i < pool.length; i++) {
+      const l = pool[i];
+      const tor = near[i];
+      if (!tor) { l.intensity = 0; continue; }
+      l.position.set(tor.x, tor.y, tor.z);
+      l.color.setHex(tor.color);
+      l.distance = tor.range;
+      l.intensity = tor.base * (1 + tor._f);
     }
   }
 
@@ -738,6 +880,7 @@ export class Game {
 
   updateSysStats(dt) {
     this.frameCount++;
+    this.adaptResolution(dt);
     if (this.frameCount % 15 !== 0) return;
     document.getElementById('stFps').textContent = Math.round(1 / dt);
     document.getElementById('stMs').textContent = (dt * 1000).toFixed(1);
@@ -752,6 +895,25 @@ export class Game {
     document.getElementById('stTime').textContent = mm + ':' + ss;
   }
 
+  // Ajusta la resolución interna para mantener la fluidez. Sube y baja en pasos
+  // pequeños y con histéresis para que no oscile entre dos valores.
+  adaptResolution(dt) {
+    this._resAcc = (this._resAcc || 0) + dt;
+    this._resFrames = (this._resFrames || 0) + 1;
+    if (this._resAcc < 1) return;
+    const fps = this._resFrames / this._resAcc;
+    this._resAcc = 0;
+    this._resFrames = 0;
+    let s = this.pixelScale;
+    if (fps < 45) s -= 0.1;
+    else if (fps > 58) s += 0.05;
+    s = Math.max(0.5, Math.min(1, s));
+    if (Math.abs(s - this.pixelScale) > 0.001) {
+      this.pixelScale = s;
+      this.renderer.setPixelRatio(this.maxPixelRatio * s);
+    }
+  }
+
   /* --------------------------- Radar --------------------------- */
   cycleRadar() {
     this.radarMode = (this.radarMode + 1) % 3;
@@ -761,8 +923,13 @@ export class Game {
   }
 
   updateRadar() {
-    this.radarAsciiEl.classList.toggle('hidden', this.radarMode !== 0);
-    this.radarEl.style.display = this.radarMode === 0 ? 'none' : 'block';
+    // El modo solo cambia a petición del jugador: evita tocar el DOM en cada
+    // actualización del radar.
+    if (this._radarModeShown !== this.radarMode) {
+      this._radarModeShown = this.radarMode;
+      this.radarAsciiEl.classList.toggle('hidden', this.radarMode !== 0);
+      this.radarEl.style.display = this.radarMode === 0 ? 'none' : 'block';
+    }
     if (this.radarMode === 0) this.renderRadarAscii();
     else this.renderRadarCircle();
   }
@@ -1057,9 +1224,35 @@ export class Game {
   }
 
   collides(x, z, r = this.player.r, h = 0) {
-    if (x - r < this.bounds.minX || x + r > this.bounds.maxX || z - r < this.bounds.minZ || z + r > this.bounds.maxZ) return true;
+    const b = this.bounds;
+    if (x - r < b.minX || x + r > b.maxX || z - r < b.minZ || z + r > b.maxZ) return true;
+    const grid = this.wallGrid;
+    if (!grid) return this.collidesSlow(x, z, r, h);
+    const CELL = this.wallGridCell;
+    const min = this.wallGridMin;
+    const cols = this.wallGridCols;
+    const cx0 = Math.floor((x - r - min.x) / CELL), cx1 = Math.floor((x + r - min.x) / CELL);
+    const cz0 = Math.floor((z - r - min.z) / CELL), cz1 = Math.floor((z + r - min.z) / CELL);
+    const rows = this.wallGridRows;
+    for (let cz = cz0; cz <= cz1; cz++) {
+      if (cz < 0 || cz >= rows) continue;
+      for (let cx = cx0; cx <= cx1; cx++) {
+        if (cx < 0 || cx >= cols) continue;
+        const cell = grid[cz * cols + cx];
+        if (!cell) continue;
+        for (let i = 0; i < cell.length; i++) {
+          const w = cell[i];
+          if (h > w.h) continue; // proyectil que vuela por encima de este muro
+          if (x + r > w.minX && x - r < w.maxX && z + r > w.minZ && z - r < w.maxZ) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  collidesSlow(x, z, r, h) {
     for (const w of this.walls) {
-      if (h > w.h) continue; // proyectil que vuela por encima de este muro
+      if (h > w.h) continue;
       if (x + r > w.minX && x - r < w.maxX && z + r > w.minZ && z - r < w.maxZ) return true;
     }
     return false;
@@ -1299,8 +1492,11 @@ export class Game {
   shootFireball(x, z, ang, y = 1.3, turn = 0, destructible = false) {
     const mesh = new THREE.Mesh(this.fireballGeo, this.fireballMat);
     mesh.position.set(x, y, z);
-    const light = new THREE.PointLight(0xff5500, 2.2, 6);
-    mesh.add(light);
+    // Halo aditivo en vez de PointLight: el dragón puede soltar 7 orbes de
+    // golpe y cada luz nueva provocaba una recompilación de shaders.
+    const glow = new THREE.Mesh(this.glowGeo, this.glowMat);
+    glow.scale.setScalar(0.55);
+    mesh.add(glow);
     this.scene.add(mesh);
     this.fireballs.push({ mesh, x, z, bx: x, bz: z, y, y0: y, turn, destructible, hp: destructible ? 2 : 0, vx: Math.cos(ang) * 6, vz: Math.sin(ang) * 6, life: 5, wob: Math.random() * Math.PI * 2 });
     this.sfx.fireball();
@@ -1836,7 +2032,9 @@ hitFireball(i) {
       g.add(holder);
     }
 
-    const glow = new THREE.PointLight(0xff8833, 1.6, 5);
+    // Resplandor de la cola: halo aditivo compartido, no una luz real.
+    const glow = new THREE.Mesh(this.glowGeo, this.glowMat);
+    glow.scale.setScalar(0.45);
     glow.position.z = -0.28;
     g.add(glow);
 
@@ -1929,10 +2127,11 @@ hitFireball(i) {
     this.scene.add(flash);
     this.particles.push(flash);
 
-    const light = new THREE.PointLight(0xff8833, 8, 18, 2);
-    light.position.copy(p);
-    this.scene.add(light);
-    this.explosionLights.push({ mesh: light, t: 0 });
+    // Fogonazo con una luz del pool fijo (nunca se crean ni se destruyen luces,
+    // así que no hay recompilación de shaders).
+    const slot = this.acquireExplosionLight();
+    slot.light.position.copy(p);
+    slot.light.intensity = 8;
 
     for (let i = 0; i < 26; i++) {
       const m = new THREE.Mesh(this.particleGeo, this.particleMat.clone());
@@ -2051,15 +2250,12 @@ hitFireball(i) {
         }
       }
     }
-    // Luces de explosión: se desvanecen
-    for (let i = this.explosionLights.length - 1; i >= 0; i--) {
-      const el = this.explosionLights[i];
-      el.t += dt;
-      el.mesh.intensity = Math.max(0, 8 * (1 - el.t / 0.4));
-      if (el.t >= 0.4) {
-        this.scene.remove(el.mesh);
-        this.explosionLights.splice(i, 1);
-      }
+    // Luces de explosión: se desvanecen. Usan el pool fijo (sin altas/bajas).
+    for (const s of this.explosionLightPool) {
+      if (s.t > 1e8) continue;
+      s.t += dt;
+      s.light.intensity = Math.max(0, 8 * (1 - s.t / 0.4));
+      if (s.t >= 0.4) s.t = 1e9;
     }
   }
 

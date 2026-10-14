@@ -4,6 +4,48 @@ Todas las fechas están en formato local (GMT-6).
 
 ---
 
+## [2026-08-21 18:20] — Rendimiento: sin tirones ni saltos de resolución
+
+### Añadido
+- **Pool fijo de luces puntuales** (`TORCH_LIGHTS = 6`, `EXPLOSION_LIGHTS = 3`): el número de luces de la escena ya nunca cambia, así que three.js no recompila shaders a mitad de partida. Las antorchas y lámparas solo conservan su llama animada; el pool se reasigna cada fotograma a las 6 más cercanas al jugador, y el fogonazo de las explosiones recycle ranuras del pool en vez de crear y destruir `PointLight`.
+- **Resolución adaptativa**: se mide el FPS real y se ajusta el `pixelRatio` entre 0.5 y el límite del dispositivo (pasos de −0.1 por debajo de 45 FPS, +0.05 por encima de 58, con histéresis). En pantallas con DPR 2 el juego ya no dibuja 4x más píxeles de los que el equipo puede sostener.
+- **Rejilla espacial para las colisiones**: `collides()` consultaba los ~93 muros del mapa en cada llamada, y la invocan todos los enemigos (hasta 8 veces por fotograma cada uno) y todos los proyectiles. Ahora usa una rejilla uniforme de 4x4 unidades construida al cargar el nivel.
+
+### Mejorado
+- **Muros en una sola llamada de dibujo**: los ~93 muros del mapa eran `Mesh` independientes con la misma geometría y material. Ahora se dibujan todos con un `InstancedMesh` (1 draw call).
+- **Recursos liberados al cambiar de nivel**: `buildLevel()` devuelve la lista de geometrías, materiales y texturas que creó y `clearLevel()` la libera. Antes se quitaban de la escena sin liberar nada, y los buffers huérfanos hacían que el rendimiento se degradara partida a partida.
+- **Geometrías compartidas**: enemigos, ruinas, antorchas y lámparas reutilizan geometrías cacheadas por dimensiones en lugar de crear las suyas. Los ~56 enemigos de una partida pasaron de 520 geometrías distintas a 60.
+- **Texturas de ruido cacheadas** por color y repetición: cada carga de nivel generaba tres canvases de 256x256 desde cero.
+- **Materiales compartidos en las antorchas y lámparas** (antes cada una creaba los suyos: ~150 recursos duplicados en el nivel 1).
+- **Coste de DOM por fotograma**: la cara clásica y el radar (canvas 2D) se redibujan solo cuando cambian, el radar se limita a 30 Hz y `classList.toggle` del cursor y del modo de radar ya no se ejecutan en cada fotograma.
+- **Sombras más baratas**: `PCFSoftShadowMap` → `PCFShadowMap` y mapa de 2048 → 1024.
+- **Intensidad hemisférica del nivel 1** de 0.45 a 0.62 para compensar que ahora solo 6 antorchas iluminan de verdad (ese nivel no tiene sol). Es el ajuste a tocar si se ve demasiado oscuro o demasiado claro.
+
+### Arreglado
+- **Los "breaks" y congelaciones al disparar y al cargar el nivel**: la causa era crear y destruir `PointLight` en tiempo de ejecución (cada bola de fuego, cada cohete y cada explosión). En three.js eso cambia el número de luces de la escena y obliga a **recompilar los shaders de todos los materiales**, lo que bloqueaba la imagen durante varios fotogramas. El aliento del dragón soltaba 7 orbes de golpe = 7 recompilaciones seguidas. Con el pool de luces fijo el número de luces es constante y desaparecen.
+
+### Medido
+Con un arnés de pruebas sin navegador (three.js simulado), comparando contra `HEAD`:
+
+| Métrica | Antes | Ahora |
+| --- | --- | --- |
+| `buildLevel()` nivel 1 | 7.40 ms | 0.57 ms (x13) |
+| Objetos en escena (nivel 1) | 232 | 114 |
+| Luces puntuales (nivel 1) | 26 | 6 (+3 pool de explosiones) |
+| Geometrías distintas (nivel 1) | 85 | 13 |
+| `collides()` x 5.000.000 | 1003 ms | 170 ms (x5.9) |
+| Geometrías de ~56 enemigos | 520 | 60 |
+
+Las 5.000.000 de consultas de colisión devuelven **exactamente** el mismo resultado que el escaneo lineal original.
+
+### Archivos modificados
+- `js/game.js` (pools de luces, `updateTorches`, `acquireExplosionLight`, `buildWallGrid`, `collides`, `disposeLevelResources`, `adaptResolution`, `onResize`, throttle de radar/carita)
+- `js/level.js` (muros instanciados, antorchas y lámparas sin luz propia con recursos compartidos, caché de cajas, `disposables`)
+- `js/enemies.js` (caché de geometrías)
+- `js/textures.js` (caché de texturas)
+
+---
+
 ## [2026-08-21 04:40] — Móvil: inicio en pantalla horizontal
 
 ### Añadido

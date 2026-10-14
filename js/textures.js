@@ -1,6 +1,15 @@
 import * as THREE from 'three';
 
-export function noiseTexture(baseR, baseG, baseB) {
+// Caché de texturas por color y repetición. Antes cada carga de nivel
+// generaba tres canvases de 256x256 desde cero (65k píxeles de ruido cada uno)
+// y los volvía a subir a la GPU, lo que se notaba como una pausa al empezar.
+const cache = new Map();
+
+export function noiseTexture(baseR, baseG, baseB, repX = 1, repY = 1) {
+  const key = `${baseR},${baseG},${baseB},${repX},${repY}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+
   const size = 256;
   const c = document.createElement('canvas');
   c.width = c.height = size;
@@ -30,5 +39,9 @@ export function noiseTexture(baseR, baseG, baseB) {
   }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repX, repY);
+  tex.anisotropy = 4;
+  tex.__shared = true; // marcada para no liberarla al cambiar de nivel
+  cache.set(key, tex);
   return tex;
 }

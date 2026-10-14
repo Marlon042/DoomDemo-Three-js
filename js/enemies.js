@@ -1,5 +1,21 @@
 import * as THREE from 'three';
 
+// Caché de geometrías por dimensiones. Los enemigos se construyen a partir de
+// las mismas cajas y esferas una y otra vez: sin esto cada imp, esqueleto o
+// demonio generaba sus propios buffers de vértices en la GPU (cientos por
+// partida). Las geometrías son inmutables aquí, así que compartir es seguro.
+const geoCache = new Map();
+function cached(Factory, key, ...args) {
+  let g = geoCache.get(key);
+  if (!g) { g = new Factory(...args); geoCache.set(key, g); }
+  return g;
+}
+const box = (w, h, d) => cached(THREE.BoxGeometry, `b${w},${h},${d}`, w, h, d);
+const sph = (r, w, h) => cached(THREE.SphereGeometry, `s${r},${w},${h}`, r, w, h);
+const cone = (r, h, s) => cached(THREE.ConeGeometry, `c${r},${h},${s}`, r, h, s);
+const cyl = (rt, rb, h, s) => cached(THREE.CylinderGeometry, `y${rt},${rb},${h},${s}`, rt, rb, h, s);
+const tor = (r, t, rs, ts, arc) => cached(THREE.TorusGeometry, `t${r},${t},${rs},${ts},${arc}`, r, t, rs, ts, arc);
+
 /* ------------------------------- Base ------------------------------- */
 export class Enemy {
   constructor(type) {
@@ -186,15 +202,15 @@ export class Imp extends Enemy {
     const headMat = new THREE.MeshStandardMaterial({ color: 0x4a2a16, roughness: 0.8 });
     const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffdd44, emissive: 0xff8800, emissiveIntensity: 1.2 });
 
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.2, 0.65), bodyMat);
+    const body = new THREE.Mesh(box(0.95, 1.2, 0.65), bodyMat);
     body.position.y = 0.62;
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.5, 0.55), headMat);
+    const head = new THREE.Mesh(box(0.55, 0.5, 0.55), headMat);
     head.position.y = 1.42;
-    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.09, 0.04), eyeMat);
+    const eyeL = new THREE.Mesh(box(0.1, 0.09, 0.04), eyeMat);
     eyeL.position.set(-0.16, 1.45, 0.28);
     const eyeR = eyeL.clone();
     eyeR.position.x = 0.16;
-    const hornL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.3, 0.08), bodyMat);
+    const hornL = new THREE.Mesh(box(0.08, 0.3, 0.08), bodyMat);
     hornL.position.set(-0.2, 1.75, 0);
     hornL.rotation.z = 0.4;
     const hornR = hornL.clone();
@@ -246,29 +262,29 @@ export class FireDemon extends Enemy {
     const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffcc44, emissive: 0xff8800, emissiveIntensity: 1.5 });
     this.orbMat = new THREE.MeshStandardMaterial({ color: 0xff5500, emissive: 0xff5500, emissiveIntensity: 2 });
 
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.5, 0.85), bodyMat);
+    const body = new THREE.Mesh(box(1.3, 1.5, 0.85), bodyMat);
     body.position.y = 0.78;
-    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 0.35), darkMat);
+    const chest = new THREE.Mesh(box(0.5, 0.35, 0.35), darkMat);
     chest.position.set(0, 0.95, 0.42);
-    const crystal = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.14), this.orbMat);
+    const crystal = new THREE.Mesh(box(0.28, 0.28, 0.14), this.orbMat);
     crystal.position.set(0, 0.95, 0.52);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.45, 0.55), darkMat);
+    const head = new THREE.Mesh(box(0.55, 0.45, 0.55), darkMat);
     head.position.y = 1.8;
-    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.04), eyeMat);
+    const eyeL = new THREE.Mesh(box(0.12, 0.1, 0.04), eyeMat);
     eyeL.position.set(-0.16, 1.84, 0.28);
     const eyeR = eyeL.clone();
     eyeR.position.x = 0.16;
-    const hornL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.4, 0.1), bodyMat);
+    const hornL = new THREE.Mesh(box(0.1, 0.4, 0.1), bodyMat);
     hornL.position.set(-0.22, 2.1, 0);
     hornL.rotation.z = 0.45;
     const hornR = hornL.clone();
     hornR.position.x = 0.22;
     hornR.rotation.z = -0.45;
-    const handL = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 0.35), darkMat);
+    const handL = new THREE.Mesh(box(0.25, 0.25, 0.35), darkMat);
     handL.position.set(-0.4, 0.55, 0.4);
     const handR = handL.clone();
     handR.position.x = 0.4;
-    this.orb = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 10), this.orbMat);
+    this.orb = new THREE.Mesh(sph(0.17, 10, 10), this.orbMat);
     this.orb.position.set(0, 0.55, 0.62);
 
     body.castShadow = true;
@@ -333,17 +349,17 @@ export class FlyingDemon extends Enemy {
     const wingMat = new THREE.MeshStandardMaterial({ color: 0x4a3570, roughness: 0.85 });
     const eyeMat = new THREE.MeshStandardMaterial({ color: 0x88ffcc, emissive: 0x33ffaa, emissiveIntensity: 1.4 });
 
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.65, 0.85), bodyMat);
+    const body = new THREE.Mesh(box(0.55, 0.65, 0.85), bodyMat);
     body.position.y = 0.3;
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.35, 0.4), darkMat);
+    const head = new THREE.Mesh(box(0.4, 0.35, 0.4), darkMat);
     head.position.set(0, 0.75, -0.15);
-    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.03), eyeMat);
+    const eyeL = new THREE.Mesh(box(0.08, 0.08, 0.03), eyeMat);
     eyeL.position.set(-0.12, 0.78, -0.36);
     const eyeR = eyeL.clone();
     eyeR.position.x = 0.12;
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.4), darkMat);
+    const tail = new THREE.Mesh(box(0.12, 0.12, 0.4), darkMat);
     tail.position.set(0, 0.15, 0.45);
-    const hornL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.22, 0.07), bodyMat);
+    const hornL = new THREE.Mesh(box(0.07, 0.22, 0.07), bodyMat);
     hornL.position.set(-0.14, 1.02, -0.1);
     hornL.rotation.z = 0.35;
     const hornR = hornL.clone();
@@ -352,12 +368,12 @@ export class FlyingDemon extends Enemy {
 
     const wingL = new THREE.Group();
     wingL.position.set(-0.3, 0.35, 0);
-    const wingMeshL = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.5), wingMat);
+    const wingMeshL = new THREE.Mesh(box(0.9, 0.06, 0.5), wingMat);
     wingMeshL.position.x = -0.55;
     wingL.add(wingMeshL);
     const wingR = new THREE.Group();
     wingR.position.set(0.3, 0.35, 0);
-    const wingMeshR = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.5), wingMat);
+    const wingMeshR = new THREE.Mesh(box(0.9, 0.06, 0.5), wingMat);
     wingMeshR.position.x = 0.55;
     wingR.add(wingMeshR);
 
@@ -472,37 +488,37 @@ export class Boss extends Enemy {
     this.eyeMat = eyeMat;
 
     // Cuerpo grande de ogro
-    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.7, 0.7), skinMat);
+    const legL = new THREE.Mesh(box(0.6, 0.7, 0.7), skinMat);
     legL.position.set(-0.6, 0.35, 0);
     const legR = legL.clone();
     legR.position.x = 0.6;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.4, 1.15), skinMat);
+    const body = new THREE.Mesh(box(1.9, 1.4, 1.15), skinMat);
     body.position.y = 1.2;
-    const belly = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.8, 0.5), bellyMat);
+    const belly = new THREE.Mesh(box(1.0, 0.8, 0.5), bellyMat);
     belly.position.set(0, 1.1, 0.55);
-    const chest = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.6, 0.3), darkMat);
+    const chest = new THREE.Mesh(box(1.1, 0.6, 0.3), darkMat);
     chest.position.set(0, 1.7, 0.5);
-    const shoulderL = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.7), skinMat);
+    const shoulderL = new THREE.Mesh(box(0.7, 0.7, 0.7), skinMat);
     shoulderL.position.set(-1.15, 1.9, 0);
     const shoulderR = shoulderL.clone();
     shoulderR.position.x = 1.15;
-    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.2, 0.55), skinMat);
+    const armL = new THREE.Mesh(box(0.45, 1.2, 0.55), skinMat);
     armL.position.set(-1.3, 1.0, 0);
     const armR = armL.clone();
     armR.position.x = 1.3;
-    const fistL = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), skinMat);
+    const fistL = new THREE.Mesh(box(0.6, 0.6, 0.6), skinMat);
     fistL.position.set(-1.35, 0.35, 0);
     const fistR = fistL.clone();
     fistR.position.x = 1.35;
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.9, 0.95), skinMat);
+    const head = new THREE.Mesh(box(0.95, 0.9, 0.95), skinMat);
     head.position.y = 2.45;
-    const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.35, 0.7), bellyMat);
+    const jaw = new THREE.Mesh(box(0.7, 0.35, 0.7), bellyMat);
     jaw.position.set(0, 2.0, 0.2);
-    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.11, 0.06), eyeMat);
+    const eyeL = new THREE.Mesh(box(0.15, 0.11, 0.06), eyeMat);
     eyeL.position.set(-0.24, 2.55, 0.48);
     const eyeR = eyeL.clone();
     eyeR.position.x = 0.24;
-    const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.55, 6), hornMat);
+    const hornL = new THREE.Mesh(cone(0.1, 0.55, 6), hornMat);
     hornL.position.set(-0.3, 3.1, 0);
     hornL.rotation.z = 0.4;
     const hornR = hornL.clone();
@@ -512,12 +528,12 @@ export class Boss extends Enemy {
     // Alas (decorativas en tierra)
     const wingL = new THREE.Group();
     wingL.position.set(-0.95, 2.1, 0);
-    const wingMeshL = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 0.9), wingMat);
+    const wingMeshL = new THREE.Mesh(box(1.6, 0.1, 0.9), wingMat);
     wingMeshL.position.x = -0.95;
     wingL.add(wingMeshL);
     const wingR = new THREE.Group();
     wingR.position.set(0.95, 2.1, 0);
-    const wingMeshR = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 0.9), wingMat);
+    const wingMeshR = new THREE.Mesh(box(1.6, 0.1, 0.9), wingMat);
     wingMeshR.position.x = 0.95;
     wingR.add(wingMeshR);
 
@@ -738,35 +754,35 @@ export class Archer extends Enemy {
     const darkBone = new THREE.MeshStandardMaterial({ color: 0x8a8474, roughness: 0.8 });
     const eyeMat = new THREE.MeshStandardMaterial({ color: 0x88ccff, emissive: 0x2277ff, emissiveIntensity: 1.6 });
 
-    const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.5, 0.5), boneMat);
+    const pelvis = new THREE.Mesh(box(0.6, 0.5, 0.5), boneMat);
     pelvis.position.y = 0.55;
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.75, 0.4), boneMat);
+    const torso = new THREE.Mesh(box(0.55, 0.75, 0.4), boneMat);
     torso.position.y = 1.15;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), boneMat);
+    const head = new THREE.Mesh(sph(0.22, 8, 8), boneMat);
     head.position.y = 1.7;
-    const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.24), darkBone);
+    const jaw = new THREE.Mesh(box(0.32, 0.14, 0.24), darkBone);
     jaw.position.set(0, 1.58, 0.1);
-    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, 0.03), eyeMat);
+    const eyeL = new THREE.Mesh(box(0.09, 0.07, 0.03), eyeMat);
     eyeL.position.set(-0.1, 1.74, 0.2);
     const eyeR = eyeL.clone();
     eyeR.position.x = 0.1;
-    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.7, 0.18), boneMat);
+    const legL = new THREE.Mesh(box(0.16, 0.7, 0.18), boneMat);
     legL.position.set(-0.16, 0.25, 0);
     const legR = legL.clone();
     legR.position.x = 0.16;
-    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.6, 0.14), boneMat);
+    const armL = new THREE.Mesh(box(0.14, 0.6, 0.14), boneMat);
     armL.position.set(-0.36, 1.1, 0.15);
     const armR = armL.clone();
     armR.position.x = 0.36;
     // Arco y flecha
-    const bow = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.035, 6, 12, Math.PI * 1.6), darkBone);
+    const bow = new THREE.Mesh(tor(0.34, 0.035, 6, 12, Math.PI * 1.6), darkBone);
     bow.position.set(0.34, 1.18, 0.3);
     bow.rotation.x = Math.PI / 2;
     bow.rotation.z = -0.9;
-    const arrow = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.7, 6), boneMat);
+    const arrow = new THREE.Mesh(cyl(0.02, 0.02, 0.7, 6), boneMat);
     arrow.position.set(0.34, 1.18, 0.55);
     arrow.rotation.x = Math.PI / 2;
-    const quiver = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.5, 0.14), darkBone);
+    const quiver = new THREE.Mesh(box(0.14, 0.5, 0.14), darkBone);
     quiver.position.set(-0.36, 1.25, -0.25);
     quiver.rotation.z = 0.3;
 
@@ -830,21 +846,21 @@ export class Warlock extends Enemy {
     const eyeMat = new THREE.MeshStandardMaterial({ color: 0x66ff88, emissive: 0x22ff55, emissiveIntensity: 1.8 });
     this.orbMat = new THREE.MeshStandardMaterial({ color: 0x66ff88, emissive: 0x22ff55, emissiveIntensity: 2.5 });
 
-    const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.72, 1.5, 10), robeMat);
+    const robe = new THREE.Mesh(cyl(0.5, 0.72, 1.5, 10), robeMat);
     robe.position.y = 0.75;
-    const trim = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.74, 0.14, 10), hoodMat);
+    const trim = new THREE.Mesh(cyl(0.52, 0.74, 0.14, 10), hoodMat);
     trim.position.y = 1.4;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 10), robeMat);
+    const head = new THREE.Mesh(sph(0.28, 10, 10), robeMat);
     head.position.y = 1.68;
-    const hood = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.6, 8), hoodMat);
+    const hood = new THREE.Mesh(cone(0.38, 0.6, 8), hoodMat);
     hood.position.y = 1.85;
-    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, 0.03), eyeMat);
+    const eyeL = new THREE.Mesh(box(0.09, 0.07, 0.03), eyeMat);
     eyeL.position.set(-0.1, 1.7, 0.24);
     const eyeR = eyeL.clone();
     eyeR.position.x = 0.1;
-    this.orb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), this.orbMat);
+    this.orb = new THREE.Mesh(sph(0.16, 10, 10), this.orbMat);
     this.orb.position.set(0.35, 1.05, 0.32);
-    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.5, 0.16), robeMat);
+    const armL = new THREE.Mesh(box(0.16, 0.5, 0.16), robeMat);
     armL.position.set(-0.36, 1.0, 0.15);
     const armR = armL.clone();
     armR.position.x = 0.36;
@@ -926,39 +942,39 @@ export class Dragon extends Enemy {
     this.eyeMat = eyeMat;
 
     // Cuerpo de dragón
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.0, 2.2), scaleMat);
+    const body = new THREE.Mesh(box(1.5, 1.0, 2.2), scaleMat);
     body.position.y = 0.5;
-    const belly = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.6, 1.6), bellyMat);
+    const belly = new THREE.Mesh(box(1.0, 0.6, 1.6), bellyMat);
     belly.position.set(0, 0.4, 0.2);
-    const chest = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.5, 0.5), darkMat);
+    const chest = new THREE.Mesh(box(1.2, 0.5, 0.5), darkMat);
     chest.position.set(0, 1.0, -1.1);
     // Cuello y cabeza
-    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.7, 0.9), scaleMat);
+    const neck = new THREE.Mesh(box(0.55, 0.7, 0.9), scaleMat);
     neck.position.set(0, 1.5, -1.35);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 1.2), scaleMat);
+    const head = new THREE.Mesh(box(0.9, 0.55, 1.2), scaleMat);
     head.position.set(0, 1.85, -2.0);
-    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.3, 0.55), darkMat);
+    const snout = new THREE.Mesh(box(0.55, 0.3, 0.55), darkMat);
     snout.position.set(0, 1.78, -2.7);
-    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.05), eyeMat);
+    const eyeL = new THREE.Mesh(box(0.12, 0.1, 0.05), eyeMat);
     eyeL.position.set(-0.28, 1.95, -2.35);
     const eyeR = eyeL.clone();
     eyeR.position.x = 0.28;
-    const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.5, 6), hornMat);
+    const hornL = new THREE.Mesh(cone(0.09, 0.5, 6), hornMat);
     hornL.position.set(-0.25, 2.35, -1.95);
     hornL.rotation.z = 0.4;
     const hornR = hornL.clone();
     hornR.position.x = 0.25;
     hornR.rotation.z = -0.4;
     // Cola
-    const tail1 = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 0.9), scaleMat);
+    const tail1 = new THREE.Mesh(box(0.35, 0.35, 0.9), scaleMat);
     tail1.position.set(0, 0.5, 1.5);
-    const tail2 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.7), darkMat);
+    const tail2 = new THREE.Mesh(box(0.22, 0.22, 0.7), darkMat);
     tail2.position.set(0, 0.5, 2.3);
-    const tailSpike = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.35, 6), hornMat);
+    const tailSpike = new THREE.Mesh(cone(0.08, 0.35, 6), hornMat);
     tailSpike.position.set(0, 0.7, 2.75);
     tailSpike.rotation.x = Math.PI / 2;
     // Patas
-    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.55, 0.5), darkMat);
+    const legL = new THREE.Mesh(box(0.3, 0.55, 0.5), darkMat);
     legL.position.set(-0.6, 0.25, 0.4);
     const legR = legL.clone();
     legR.position.x = 0.6;
@@ -970,17 +986,17 @@ export class Dragon extends Enemy {
     // Alas grandes
     const wingL = new THREE.Group();
     wingL.position.set(-0.7, 1.1, -0.3);
-    const wingMeshL = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.1, 1.1), wingMat);
+    const wingMeshL = new THREE.Mesh(box(2.4, 0.1, 1.1), wingMat);
     wingMeshL.position.x = -1.3;
-    const wingTipL = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.6, 6), hornMat);
+    const wingTipL = new THREE.Mesh(cone(0.09, 0.6, 6), hornMat);
     wingTipL.position.set(-2.5, 0, 0.55);
     wingTipL.rotation.z = -Math.PI / 2;
     wingL.add(wingMeshL, wingTipL);
     const wingR = new THREE.Group();
     wingR.position.set(0.7, 1.1, -0.3);
-    const wingMeshR = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.1, 1.1), wingMat);
+    const wingMeshR = new THREE.Mesh(box(2.4, 0.1, 1.1), wingMat);
     wingMeshR.position.x = 1.3;
-    const wingTipR = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.6, 6), hornMat);
+    const wingTipR = new THREE.Mesh(cone(0.09, 0.6, 6), hornMat);
     wingTipR.position.set(2.5, 0, 0.55);
     wingTipR.rotation.z = Math.PI / 2;
     wingR.add(wingMeshR, wingTipR);

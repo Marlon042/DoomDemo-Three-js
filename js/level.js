@@ -47,7 +47,7 @@ export const LEVELS = [
       floor: [52, 52, 48],
       ceil: [26, 24, 26],
       wall: [88, 72, 60],
-      hemi: [0x2a2018, 0x0a0805, 0.45],
+      hemi: [0x2a2018, 0x0a0805, 0.62],
       sun: null,
       hasCeiling: true,
       hasTorches: true,
@@ -97,8 +97,7 @@ export function buildLevel(scene, def) {
   const ROWS = MAP.length;
   const th = def.theme;
 
-  const floorTex = noiseTexture(...th.floor);
-  floorTex.repeat.set(COLS, ROWS);
+  const floorTex = noiseTexture(...th.floor, COLS, ROWS);
   const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.95 });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(COLS * TILE, ROWS * TILE), floorMat);
   floor.rotation.x = -Math.PI / 2;
@@ -107,23 +106,25 @@ export function buildLevel(scene, def) {
 
   // Techo (solo en interiores)
   let ceiling = null;
+  let ceilMat = null;
   if (th.hasCeiling) {
-    const ceilTex = noiseTexture(...th.ceil);
-    ceilTex.repeat.set(COLS, ROWS);
-    const ceilMat = new THREE.MeshStandardMaterial({ map: ceilTex, roughness: 0.95 });
+    const ceilTex = noiseTexture(...th.ceil, COLS, ROWS);
+    ceilMat = new THREE.MeshStandardMaterial({ map: ceilTex, roughness: 0.95 });
     ceiling = new THREE.Mesh(new THREE.PlaneGeometry(COLS * TILE, ROWS * TILE), ceilMat);
     ceiling.rotation.x = Math.PI / 2;
     ceiling.position.y = WALL_H;
     scene.add(ceiling);
   }
 
-  const wallTex = noiseTexture(...th.wall);
+  const wallTex = noiseTexture(...th.wall, 1, 1);
   const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.9 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x6a5a48, roughness: 0.95 });
   const wallGeo = new THREE.BoxGeometry(TILE, WALL_H, TILE);
 
   const walls = [];
   const wallMeshes = [];
+  const wallTiles = [];
+  const disposables = [];
   const enemySpawns = [];
   const pickups = [];
   const torches = [];
@@ -142,12 +143,10 @@ export function buildLevel(scene, def) {
       const wz = (z - ROWS / 2) * TILE;
 
       if (c === '#') {
-        const m = new THREE.Mesh(wallGeo, wallMat);
-        m.position.set(wx, WALL_H / 2, wz);
-        m.castShadow = true;
-        m.receiveShadow = true;
-        scene.add(m);
-        wallMeshes.push(m);
+        // No se crea un Mesh por muro: se apilan las posiciones y al final se
+        // dibujan todas con un único InstancedMesh. Eran ~90 llamadas de dibujo
+        // por fotograma solo para el muro.
+        wallTiles.push(wx, wz);
         walls.push({ minX: wx - 1, maxX: wx + 1, minZ: wz - 1, maxZ: wz + 1, h: WALL_H });
       } else if (c === 'b' || c === 'B' || c === 'C' || c === 'S' || c === 'R') {
         const ob = buildObstacle(wx, wz, OBSTACLES[c], wallMat, darkMat);
@@ -157,7 +156,6 @@ export function buildLevel(scene, def) {
       } else if (c === 'T' && th.hasTorches) {
         const t = buildTorch(wx, wz, 3.4);
         scene.add(t.group);
-        scene.add(t.light);
         torches.push(t);
       } else if (c === 'P') {
         playerStart.x = wx;
@@ -189,69 +187,102 @@ export function buildLevel(scene, def) {
     for (const c of [3, 7, 11, 15, 19]) {
       const x = (c - COLS / 2) * TILE;
       const t1 = buildTorch(x, bz, 3.4);
-      scene.add(t1.group); scene.add(t1.light); torches.push(t1);
+      scene.add(t1.group); torches.push(t1);
       const t2 = buildTorch(x, bz2, 3.4);
-      scene.add(t2.group); scene.add(t2.light); torches.push(t2);
+      scene.add(t2.group); torches.push(t2);
     }
     for (const r of [4, 9, 14]) {
       const z = (r - ROWS / 2) * TILE;
       const t3 = buildTorch(bx, z, 3.4);
-      scene.add(t3.group); scene.add(t3.light); torches.push(t3);
+      scene.add(t3.group); torches.push(t3);
       const t4 = buildTorch(bx2, z, 3.4);
-      scene.add(t4.group); scene.add(t4.light); torches.push(t4);
+      scene.add(t4.group); torches.push(t4);
     }
 
     // Lámparas colgantes del techo (iluminación central)
     for (const [lx, lz] of [[0, 0], [14, -10], [14, 10], [-14, -10], [-14, 10]]) {
       const lamp = buildHangingLamp(lx, lz);
-      scene.add(lamp.group); scene.add(lamp.light); torches.push(lamp);
+      scene.add(lamp.group); torches.push(lamp);
     }
   }
 
-  return { walls, wallMeshes, floor, ceiling, enemySpawns, pickups, torches, playerStart, bounds };
+  // Todos los muros del mapa en una sola llamada de dibujo.
+  const wallCount = wallTiles.length / 2;
+  let wallBatch = null;
+  if (wallCount > 0) {
+    wallBatch = new THREE.InstancedMesh(wallGeo, wallMat, wallCount);
+    wallBatch.castShadow = true;
+    wallBatch.receiveShadow = true;
+    const m4 = new THREE.Matrix4();
+    for (let i = 0; i < wallCount; i++) {
+      m4.makeTranslation(wallTiles[i * 2], WALL_H / 2, wallTiles[i * 2 + 1]);
+      wallBatch.setMatrixAt(i, m4);
+    }
+    wallBatch.instanceMatrix.needsUpdate = true;
+    scene.add(wallBatch);
+    wallMeshes.push(wallBatch);
+  }
+  disposables.push(wallGeo, wallMat, darkMat, floorMat, floor.geometry);
+  if (ceiling) disposables.push(ceiling.geometry, ceilMat);
+
+  return { walls, wallMeshes, wallBatch, floor, ceiling, enemySpawns, pickups, torches, playerStart, bounds, disposables };
+}
+
+// Antorchas y lámparas: son elementos estáticos y muy numerous, así que sus
+// geometrías y materiales se comparten. Antes cada antorcha creaba las suyas
+// (~150 recursos duplicados en el nivel 1).
+let torchAssets = null;
+function getTorchAssets() {
+  if (torchAssets) return torchAssets;
+  torchAssets = {
+    wood: new THREE.MeshStandardMaterial({ color: 0x4a2f1a, roughness: 0.9 }),
+    darkMetal: new THREE.MeshStandardMaterial({ color: 0x1c1c20, metalness: 0.6, roughness: 0.4 }),
+    lampMetal: new THREE.MeshStandardMaterial({ color: 0x2a2a30, metalness: 0.5, roughness: 0.5 }),
+    flame: new THREE.MeshBasicMaterial({ color: 0xffaa33, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }),
+    pole: new THREE.CylinderGeometry(0.045, 0.045, 1.1, 6),
+    cup: new THREE.CylinderGeometry(0.13, 0.1, 0.2, 8),
+    torchFlame: new THREE.ConeGeometry(0.11, 0.4, 8),
+    chain: new THREE.CylinderGeometry(0.02, 0.02, 2.4, 6),
+    cage: new THREE.CylinderGeometry(0.3, 0.34, 0.55, 8),
+    lampFlame: new THREE.ConeGeometry(0.2, 0.5, 8),
+  };
+  return torchAssets;
 }
 
 function buildHangingLamp(x, z) {
+  const A = getTorchAssets();
   const g = new THREE.Group();
-  const darkMetal = new THREE.MeshStandardMaterial({ color: 0x2a2a30, metalness: 0.5, roughness: 0.5 });
-  const flameMat = new THREE.MeshBasicMaterial({ color: 0xffaa44, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
 
-  const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.4, 6), darkMetal);
+  const chain = new THREE.Mesh(A.chain, A.lampMetal);
   chain.position.y = WALL_H - 1.2;
-  const cage = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, 0.55, 8), darkMetal);
+  const cage = new THREE.Mesh(A.cage, A.lampMetal);
   cage.position.y = WALL_H - 2.5;
-  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.5, 8), flameMat);
+  const flame = new THREE.Mesh(A.lampFlame, A.flame);
   flame.position.y = WALL_H - 2.55;
 
   g.add(chain, cage, flame);
   g.position.set(x, 0, z);
 
-  const light = new THREE.PointLight(0xffaa55, 5, 24, 2);
-  light.position.set(x, WALL_H - 2.4, z);
-
-  return { group: g, light, flame, base: 5, phase: Math.random() * 10 };
+  // Sin PointLight propia: la ilumina el pool fijo de luces del juego.
+  return { group: g, flame, base: 5, phase: Math.random() * 10, x, y: WALL_H - 2.4, z, range: 24, color: 0xffaa55 };
 }
 
 function buildTorch(x, z, base) {
+  const A = getTorchAssets();
   const g = new THREE.Group();
-  const darkMetal = new THREE.MeshStandardMaterial({ color: 0x1c1c20, metalness: 0.6, roughness: 0.4 });
-  const wood = new THREE.MeshStandardMaterial({ color: 0x4a2f1a, roughness: 0.9 });
-  const flameMat = new THREE.MeshBasicMaterial({ color: 0xffaa33, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
 
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.1, 6), wood);
+  const pole = new THREE.Mesh(A.pole, A.wood);
   pole.position.y = 0.55;
-  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.1, 0.2, 8), darkMetal);
+  const cup = new THREE.Mesh(A.cup, A.darkMetal);
   cup.position.y = 1.3;
-  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.4, 8), flameMat);
+  const flame = new THREE.Mesh(A.torchFlame, A.flame);
   flame.position.y = 1.62;
 
   g.add(pole, cup, flame);
   g.position.set(x, 0, z);
 
-  const light = new THREE.PointLight(0xff9944, base, 16, 2);
-  light.position.set(x, 2.6, z);
-
-  return { group: g, light, flame, base, phase: Math.random() * 10 };
+  // Sin PointLight propia: la ilumina el pool fijo de luces del juego.
+  return { group: g, flame, base, phase: Math.random() * 10, x, y: 2.6, z, range: 16, color: 0xff9944 };
 }
 
 function createPickupMesh(x, z) {
@@ -271,6 +302,16 @@ export function countEnemies(def) {
   const imps = c('E'), fire = c('F'), fly = c('V'), archer = c('A'), warlock = c('W');
   return { total: imps + fire + fly + archer + warlock, imps, fire, fly, archer, warlock };
 }
+// Caché de cajas: muchas ruinas comparten dimensiones y antes cada una creaba
+// su propia geometría (y su buffer en la GPU).
+const boxCache = new Map();
+function cachedBox(w, h, d) {
+  const k = w + '|' + h + '|' + d;
+  let g = boxCache.get(k);
+  if (!g) { g = new THREE.BoxGeometry(w, h, d); boxCache.set(k, g); }
+  return g;
+}
+
 function buildObstacle(wx, wz, def, wallMat, darkMat) {
   const meshes = [];
   const cx = wx + (def.w - 1) * TILE / 2;
@@ -278,7 +319,7 @@ function buildObstacle(wx, wz, def, wallMat, darkMat) {
   const H = def.h;
 
   const addBox = (bx, by, bz, bw, bh, bd, mat, rotY = 0) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), mat);
+    const m = new THREE.Mesh(cachedBox(bw, bh, bd), mat);
     m.position.set(bx, by, bz);
     m.rotation.y = rotY;
     m.castShadow = true;
