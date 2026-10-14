@@ -4,6 +4,18 @@ Todas las fechas están en formato local (GMT-6).
 
 ---
 
+## [2026-08-21 19:05] — Arreglado: los misiles atravesaban el suelo
+
+### Arreglado
+- **Los misiles del lanzacohetes no colisionaban con el suelo**: al disparar hacia abajo pasaban de largo y seguían su trayectoria por debajo del nivel hasta que se acababa su tiempo de vida. La causa es que `updateRockets()` solo comprobaba `collides()`, que trabaja en 2D sobre el array `walls` (muros verticales) y **no contiene el suelo**. Ahora se comprueba también la altura: el misil explota al tocar el suelo y, en los niveles con techo, también al llegar al techo (`WALL_H`).
+  - Verificado con el arnés de pruebas: disparo hacia abajo explode a los ~0.12 s, hacia arriba contra el techo a los ~0.20 s, y en el nivel 2 (sin techo) sigue subiendo y expira por tiempo de vida como antes.
+  - Las flechas y los proyectiles de los brujos no tenían el problema: vuelan a altura fija (`y = 1.35`), así que nunca alcanzan el suelo.
+
+### Archivos modificados
+- `js/game.js` (`ROCKET_RADIUS`, `hasCeiling`, colisión de suelo/techo en `updateRockets`, importa `WALL_H`)
+
+---
+
 ## [2026-08-21 18:20] — Rendimiento: sin tirones ni saltos de resolución
 
 ### Añadido

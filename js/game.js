@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Sfx } from './sfx.js';
-import { LEVELS, buildLevel, countEnemies } from './level.js';
+import { LEVELS, buildLevel, countEnemies, WALL_H } from './level.js';
 import { buildWeapons } from './weapons.js';
 import { createEnemy } from './enemies.js';
 
@@ -10,6 +10,9 @@ import { createEnemy } from './enemies.js';
 // intensidad hemisférica del tema.
 const TORCH_LIGHTS = 6;
 const EXPLOSION_LIGHTS = 3;
+
+// Margen con el que el misil se considera tocando el suelo o el techo.
+const ROCKET_RADIUS = 0.2;
 
 export class Game {
   constructor() {
@@ -212,6 +215,7 @@ this.glowMat = new THREE.MeshBasicMaterial({ color: 0xff8833, transparent: true,
     this.playerStart = level.playerStart;
     this.bounds = level.bounds;
     this.levelDisposables = level.disposables;
+    this.hasCeiling = def.theme.hasCeiling;
     this.buildWallGrid();
     this.applyTheme(def.theme);
   }
@@ -2099,6 +2103,13 @@ hitFireball(i) {
       if (!boom && this.collides(r.mesh.position.x, r.mesh.position.z, 0.15)) {
         boom = true;
       } else if (!boom) {
+        // Suelo y techo: collides() solo mira el array `walls`, que contiene
+        // los muros pero no el suelo. Sin esta comprobación un misil disparado
+        // hacia abajo se cruzaba el suelo y salía disparado por debajo.
+        const y = r.mesh.position.y;
+        if (y <= ROCKET_RADIUS || (this.hasCeiling && y >= WALL_H - ROCKET_RADIUS)) boom = true;
+      }
+      if (!boom) {
         for (const e of this.enemies) {
           if (e.dying) continue;
           const dx = e.group.position.x - r.mesh.position.x;
