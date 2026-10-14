@@ -4,6 +4,43 @@ Todas las fechas están en formato local (GMT-6).
 
 ---
 
+## [2026-08-21 20:10] — Modelos 3D de Fab en las armas (opcionales)
+
+### Añadido
+- **Carga de modelos `.glb` para 3 de las 5 armas** (PISTOLA, AK-7 y FRANCOTIRADOR) desde `assets/weapons/`, usando `GLTFLoader` de three.js vía CDN. El LANZAMISILES y el PRL-412 siguen siendo procedurales (el pack no trae lanzacohetes ni armas sci-fi).
+- **Ninguna espera al arrancar**: las armas se crean procedurales al instante y los modelos las sustituyen cuando llegan. El juego es jugable desde el primer fotograma.
+- **Fallback silencioso**: si el `.glb` falta, da error o el modelo es inválido, el arma conserva su versión procedural. Un asset roto no puede tumbar el juego.
+- **Normalización automática de cada modelo**: se orienta, se centra en su origen y se escala a una longitud máxima en unidades del mundo, así un revólver y un francotirador ocupan lo mismo en pantalla sea cual sea su tamaño original.
+- **Entorno PBR** (`RoomEnvironment` + `PMREMGenerator`) asignado solo a los modelos externos: sin un mapa de entorno, los metales de un `.glb` se ven negros. `envMapIntensity` contenido a 0.6 para no reiluminar la escena, que es una mazmorra oscura a propósito.
+- **Ajustes por arma** en `WEAPON_MODEL_CFG` (`js/weapons.js`): rotación, tamaño y encuadre se tocan en datos, sin tocar código.
+- `assets/CREDITS.md` con el asset, editor, licencia y condiciones de uso.
+
+### Mejorado
+- `server.js`: MIME de `.glb`, `.gltf`, `.bin`, `.webp` y `.ktx2` (sin el MIME correcto `GLTFLoader` rechaza el archivo).
+- `index.html`: `three/addons/` añadido al `importmap`.
+- Los modelos del viewmodel se cargan con `castShadow = false` y `frustumCulled = false`: cuelgan de la cámara y proyectarlos en el mapa de sombras es una pasada extra por fotograma.
+
+### Archivos modificados
+- `js/weapons.js` (`WEAPON_MODELS`, `WEAPON_MODEL_CFG`, `createWeaponLoader`, `createMetalEnvironment`, `loadWeaponModel`, `prepareWeaponModel`)
+- `js/game.js` (`loadWeaponModels`, `swapWeaponModel`)
+- `index.html` (importmap), `server.js` (MIME)
+- `assets/CREDITS.md`, `assets/weapons/README.md`
+
+### Nota
+Modelos usados del pack **Weapons FREE - Low Poly 3D Models Pack** (Fab Standard License; uso comercial permitido, sin atribución obligatoria, no limitado a Unreal):
+
+| Archivo | Arma | Triángulos |
+| --- | --- | --- |
+| `pistol_001.glb` | PISTOLA | 1.575 |
+| `rifle_001.glb` | AK-7 | 1.530 |
+| `sniper_rifle_001.glb` | FRANCOTIRADOR | 1.708 |
+
+El pack trae las texturas **embebidas** en cada `.glb` (ya vienen en metros y con el cañón en el eje X, de ahí el `rot: [0, 58, 0]`: 90° para mirarlas al frente más unos −32° de ángulo 3/4). Los tres modelos rondan 1.500-1.700 triángulos, muy por debajo del presupuesto, así que no afectan al rendimiento.
+
+Los `.glb` de Fab **no deben subirse al repositorio** (la licencia permite usarlos en el juego, no redistribuirlos); conviene tenerlos en `.gitignore` o distribuirlos aparte.
+
+---
+
 ## [2026-08-21 19:05] — Arreglado: los misiles atravesaban el suelo
 
 ### Arreglado

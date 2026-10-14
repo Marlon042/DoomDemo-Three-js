@@ -1,0 +1,24 @@
+# Dependencias / build
+node_modules/
+dist/
+
+# Modelos de Fab: la licencia permite usarlos en el juego, pero NO
+# redistribuirlos ni subirlos al repositorio. Descárgalos de nuevo desde
+# https://www.fab.com/listings/9939041c-a505-47f5-a636-ee51381787ea
+# Ver assets/CREDITS.md para el detalle y la licencia.
+assets/weapons/*.glb
+assets/weapons/*.gltf
+assets/weapons/*.fbx
+assets/weapons/*.obj
+assets/weapons/*.png
+assets/weapons/*.mtl
+
+# Los .md de assets/ SÍ se versionan (documentación):
+!assets/CREDITS.md
+!assets/weapons/README.md
+
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store
+*.log

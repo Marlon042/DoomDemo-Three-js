@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Sfx } from './sfx.js';
 import { LEVELS, buildLevel, countEnemies, WALL_H } from './level.js';
-import { buildWeapons } from './weapons.js';
+import { buildWeapons, createWeaponLoader, createMetalEnvironment, loadWeaponModel } from './weapons.js';
 import { createEnemy } from './enemies.js';
 
 // Cuántas luces puntuales reales hay en escena (tamaño fijo = sin recompilar
@@ -362,6 +362,49 @@ this.glowMat = new THREE.MeshBasicMaterial({ color: 0xff8833, transparent: true,
     this.prlChargeTime = 2;
     this.prlChargeFlashed = false;
     this.prlRays = [];
+
+    // Los modelos 3D se sustituyen más tarde, cuando llegan: el juego es
+    // jugable desde el primer fotograma con los armas procedurales.
+    this.loadWeaponModels();
+  }
+
+  /* --------------------- Modelos 3D de las armas --------------------- */
+  // Sustituye el arma procedural por su modelo .glb cuando esté disponible.
+  // Cualquier fallo se ignora en silencio: el juego sigue con las primitivas.
+  async loadWeaponModels() {
+    let loader;
+    try {
+      loader = await createWeaponLoader();
+    } catch (e) {
+      return; // sin GLTFLoader: nada que hacer
+    }
+    // Entorno para que los metales de los .glb no se vean negros. Si falla,
+    // los modelos cargan igualmente (solo Pearon más apagados).
+    let env = null;
+    try { env = await createMetalEnvironment(this.renderer); }
+    catch (e) { console.warn('[armas] sin entorno PBR', e); }
+
+    const indices = [0, 1, 4];
+    let loaded = 0;
+    await Promise.all(indices.map(async i => {
+      const model = await loadWeaponModel(loader, i, env);
+      if (!model) return;
+      this.swapWeaponModel(i, model);
+      loaded++;
+    }));
+    this.weaponEnv = env;
+    if (loaded > 0 && this.state === 'playing') {
+      this.log('MODELOS 3D: ' + loaded + '/3 ARMAS', false);
+    }
+  }
+
+  swapWeaponModel(i, model) {
+    const w = this.weapons[i];
+    if (!w) return;
+    this.gun.remove(w.group);
+    model.visible = i === this.currentWeapon;
+    this.gun.add(model);
+    w.group = model;
   }
 
   switchWeapon(i) {

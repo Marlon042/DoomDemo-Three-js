@@ -191,3 +191,135 @@ function buildPRL() {
   g.userData = { glow, prongs };
   return g;
 }
+
+/* --------------------------- Modelos 3D externos ---------------------------
+ * Los modelos_GLTF_ son opcionales: si el archivo no está o falla la carga,
+ * el juego se queda con el arma procedural de arriba y todo funciona igual.
+ *
+ * Procedimiento para añadir un modelo nuevo:
+ *   1. Copia el .glb en assets/weapons/
+ *   2. Añádelo a WEAPON_MODELS con la ruta
+ *   3. Ajusta WEAPON_MODEL_CFG (orientación, tamaño y encuadre)
+ *
+ * Ajustes por arma, para afinar a ojo:
+ *   rot  - rotación en grados (X, Y, Z). Lo más habitual es que el modelo venga
+ *          con el cañón hacia otro eje: try rot = [0, 90, 0] o [90, 0, 0].
+ *   size - longitud máxima deseada en unidades de mundo (1 unidad = 1 m).
+ *   pos  - desplazamiento dentro del grupo del arma para encuadrarlo.
+ */
+
+export const WEAPON_MODELS = {
+  0: 'assets/weapons/pistol_001.glb',         // PISTOLA
+  1: 'assets/weapons/rifle_001.glb',          // AK-7
+  4: 'assets/weapons/sniper_rifle_001.glb',   // FRANCOTIRADOR
+};
+
+// rot: los modelos de Fab vienen con el cañón a lo largo del eje X, así que
+//      +90° en Y los pone mirando al frente (-Z). Los ~58° totales equivalen a
+//      ese giro más el ángulo en 3/4 que hace falta para ver el arma de lado
+//      y no solo de canto longitudinal.
+// size: longitud máxima deseada en unidades del mundo (1 unidad = 1 m).
+// pos:  encuadre dentro del grupo del arma.
+export const WEAPON_MODEL_CFG = {
+  0: { rot: [0, 58, 0], size: 0.42, pos: [0.08, -0.02, -0.20] },
+  1: { rot: [0, 58, 0], size: 0.75, pos: [0.09, -0.04, -0.34] },
+  4: { rot: [0, 58, 0], size: 1.05, pos: [0.09, -0.04, -0.42] },
+};
+
+/**
+ * Carga GLTFLoader solo si hace falta. Se importa de forma diferida para que
+ * el juego arranque igual aunque no haya modelos 3D en el proyecto.
+ */
+export async function createWeaponLoader() {
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  return new GLTFLoader();
+}
+
+/**
+ * Entorno de iluminación para que los materiales PBR (los .glb traen metalness
+ * alto) no se vean negros. Sin un mapa de entorno, un metal es prácticamente
+ * una superficie negra. Se genera una sola vez y se reutiliza.
+ *
+ * Solo se aplica a los modelos externos: el resto de la escena mantiene su
+ * iluminación original.
+ */
+export async function createMetalEnvironment(renderer) {
+  const [{ RoomEnvironment }, THREE] = await Promise.all([
+    import('three/addons/environments/RoomEnvironment.js'),
+    import('three'),
+  ]);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  pmrem.dispose();
+  return env;
+}
+
+/**
+ * Devuelve un Group listo para colgar del arma, o null si no se pudo cargar.
+ * Nunca lanza: un asset roto no debe tumbar el juego.
+ */
+export function loadWeaponModel(loader, index, env) {
+  const url = WEAPON_MODELS[index];
+  if (!url) return Promise.resolve(null);
+  return new Promise(resolve => {
+    loader.load(
+      url,
+      gltf => {
+        try { resolve(prepareWeaponModel(gltf.scene, index, env)); }
+        catch (e) { console.warn('[armas] modelo inválido en ' + url, e); resolve(null); }
+      },
+      undefined,
+      () => resolve(null) // 404 o error de red: se mantiene el arma procedural
+    );
+  });
+}
+
+const DEG = Math.PI / 180;
+
+function prepareWeaponModel(root, index, env) {
+  const cfg = WEAPON_MODEL_CFG[index] || {};
+  const rot = cfg.rot || [0, 0, 0];
+
+  // 1. Orientación primero: el encuadre se calcula sobre el modelo ya girado.
+  root.rotation.set(rot[0] * DEG, rot[1] * DEG, rot[2] * DEG);
+  root.updateMatrixWorld(true);
+
+  // 2. Escala: se normaliza la dimensión mayor a la longitud pedida, para que
+  //    un revolver y un francotirador ocupen lo mismo en pantalla.
+  const box = new THREE.Box3().setFromObject(root);
+  const size = box.getSize(new THREE.Vector3());
+  const maxDim = Math.max(size.x, size.y, size.z) || 1;
+  const scale = (cfg.size || 0.7) / maxDim;
+
+  // 3. Centrado en el origen del pivote (el agarre queda donde el grupo).
+  const center = box.getCenter(new THREE.Vector3());
+  root.position.sub(center);
+
+  const pivot = new THREE.Group();
+  pivot.add(root);
+  pivot.scale.setScalar(scale);
+  const pos = cfg.pos || [0, 0, 0];
+  pivot.position.set(pos[0], pos[1], pos[2]);
+
+  // El arma cuelga de la cámara: no projectiona sombras (el mapa de sombras es
+  // una pasada extra por fotograma) ni se recorta por el plano cercano.
+  pivot.traverse(m => {
+    if (!m.isMesh) return;
+    m.castShadow = false;
+    m.receiveShadow = false;
+    m.frustumCulled = false;
+    // Los .glb traen materiales PBR con metalness alto. Sin un mapa de entorno
+    // un metal es prácticamente negro, así que se les asigna el generado por
+    // createMetalEnvironment(). Solo afecta a estos modelos.
+    if (env && m.material) {
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      for (const mat of mats) {
+        mat.envMap = env;
+        mat.envMapIntensity = 0.6;
+        mat.needsUpdate = true;
+      }
+    }
+  });
+
+  return pivot;
+}

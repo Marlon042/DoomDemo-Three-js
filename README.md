@@ -88,3 +88,23 @@ js/
 ```
 
 Todo el contenido es procedural: no hay imágenes ni archivos de audio. three.js (r160) se carga desde CDN vía `importmap`.
+
+## 🔫 Modelos 3D de las armas (opcional)
+
+Puedes sustituir 3 de las 5 armas por modelos `.glb` COLOCÁNDOLOS en `assets/weapons/`:
+
+| Archivo | Arma |
+| --- | --- |
+| `revolver.glb` | PISTOLA |
+| `assault-rifle.glb` | AK-7 |
+| `sniper-rifle.glb` | FRANCOTIRADOR |
+
+Cómo funciona:
+
+- Los modelos son **opcionales**. Si no están, el juego usa las armas procedurales de siempre.
+- Si un archivo falla o da error, **solo ese arma** conserva su modelo original.
+- No hay que esperar: el juego arranca igual y los modelos sustituyen a las armas cuando se han descargado.
+- La escala y el centrado se normalizan solos. Si un modelo sale girado o mal encuadrado, se ajusta en `WEAPON_MODEL_CFG` (`js/weapons.js`) sin tocar código.
+- Texturas a **2K máximo** y menos de **3k triángulos** por arma, por rendimiento.
+
+Detalles del paquete usado, su licencia y cómo añadir otros modelos: [`assets/CREDITS.md`](assets/CREDITS.md) y [`assets/weapons/README.md`](assets/weapons/README.md).
